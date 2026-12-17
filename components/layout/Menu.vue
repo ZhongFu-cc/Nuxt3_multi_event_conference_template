@@ -1,7 +1,8 @@
 <template>
     <ClientOnly>
         <section class="top-section">
-            <div class="menu-container" :class="[{ 'scrolled-menu-section': isScroll }, { 'is-active': isActive }]">
+            <div class="menu-container"
+                :class="[{ 'scrolled-menu-section': isScroll }, { 'is-active': isActive }, { 'lang-en': locale === 'en' }]">
 
                 <!-- 漢堡選單 -->
                 <div class="mobile-menu-box">
@@ -55,10 +56,7 @@
 
                             <div class="sub-menu-box" v-if="openedMenu === menu.activeKey">
                                 <nuxt-link v-for="sub in menu.subMenu" :key="sub.activeKey" class="sub-menu-item"
-                                    :to="localPath(sub.route)" @click="
-                                        pcModeActiveItemState.activedItem = menu.activeKey;
-                                    closeAllMenus();
-                                    ">
+                                    :to="localPath(sub.route)" @click="closeAllMenus()">
                                     {{ sub.name }}
                                 </nuxt-link>
                             </div>
@@ -68,58 +66,6 @@
                         :to="localPath(menu.route)" @click="pcModeActiveItemState.setActiveItem(menu.activeKey)"
                         :class="pcModeActiveItemState.validActive(menu.activeKey)">{{ menu.name
                         }}</nuxt-link> -->
-
-                    <div class="secondary-menu-box menu-box">
-                        <nuxt-link v-for="menu in secondaryMenuItems" :key="menu.activeKey" class="menu-item"
-                            :to="localPath(menu.route)" @click="pcModeActiveItemState.setActiveItem(menu.activeKey)"
-                            :class="pcModeActiveItemState.validActive(menu.activeKey)">{{
-                                menu.name }}</nuxt-link>
-
-                        <!-- <div class="gallery-menu-box menu-box" @click="galleryMenuState.toggleMenu">
-                            <div class="menu-title" :class="pcModeActiveItemState.validActive('gallery')">
-                                Gallery
-                                <el-icon>
-                                    <ElIconArrowDown />
-                                </el-icon>
-                            </div>
-                            <div class="sub-menu-box" v-if="galleryMenuState.isOpen">
-                                <nuxt-link v-for="subMenu in galleryMenuItem.subMenu" :key="subMenu.activeKey"
-                                    class="sub-menu-item" :to="localPath(subMenu.route)"
-                                    @click.stop="pcModeActiveItemState.setActiveItem('gallery')"
-                                    :class="pcModeActiveItemState.validActive(subMenu.activeKey)">{{ subMenu.name
-                                    }}</nuxt-link>
-                            </div>
-                        </div> -->
-                    </div>
-
-                    <!-- 次選單區塊 -->
-                    <div class="hidden-menu-box menu-box">
-                        <div class="menu-title" :class="pcModeActiveItemState.validActive('secondary')"
-                            @click="secondaryMenuState.toggleMenu">{{ t('common.viewMore') }}<el-icon>
-                                <ElIconArrowDown />
-                            </el-icon></div>
-                        <div class="sub-menu-box" v-if="secondaryMenuState.isOpen">
-                            <nuxt-link v-for="menu in secondaryMenuItems" :key="menu.activeKey" class="sub-menu-item"
-                                :to="localPath(menu.route)" @click="pcModeActiveItemState.setActiveItem(menu.activeKey)"
-                                :class="pcModeActiveItemState.validActive(menu.activeKey)">{{ menu.name }}</nuxt-link>
-
-                            <!-- <div class="gallery-menu-box menu-box" @click="galleryMenuState.toggleMenu">
-                                <div class="menu-title" :class="pcModeActiveItemState.validActive('gallery')">
-                                    Gallery
-                                    <el-icon>
-                                        <ElIconArrowDown />
-                                    </el-icon>
-                                </div>
-                                <div class="sub-menu-box" v-if="galleryMenuState.isOpen">
-                                    <nuxt-link v-for="subMenu in galleryMenuItem.subMenu" :key="subMenu.activeKey"
-                                        class="sub-menu-item" :to="localPath(subMenu.route)"
-                                        @click="pcModeActiveItemState.setActiveItem('gallery')"
-                                        :class="pcModeActiveItemState.validActive(subMenu.activeKey)">{{ subMenu.name
-                                        }}</nuxt-link>
-                                </div>
-                            </div> -->
-                        </div>
-                    </div>
 
                     <!-- 會員選單區塊 -->
                     <div class="member-menu-box menu-box">
@@ -135,7 +81,8 @@
                             <nuxt-link class="sub-menu-item" @click="handleLogout">{{ t('common.logout') }}</nuxt-link>
                         </div>
                         <nuxt-link class="menu-item" v-if="!isLogin" :to="localPath('/login')"
-                            @click="pcModeActiveItemState.setActiveItem('member')">{{ t('common.login') }}</nuxt-link>
+                            @click="pcModeActiveItemState.setActiveItem('member')"
+                            :class="pcModeActiveItemState.validActive('member')">{{ t('common.login') }}</nuxt-link>
                     </div>
 
                     <div class="menu-box">
@@ -160,7 +107,7 @@
 const isLogin = useState('isLogin', () => false)
 
 const localPath = useLocalePath()
-const { t, setLocale } = useI18n()
+const { t, setLocale, locale } = useI18n()
 
 const initLang = () => {
     const savedLang = localStorage.getItem('lang') || 'zh-TW';
@@ -185,7 +132,13 @@ const primaryMenuItems = computed(() => [
     { name: t('common.aboutUs'), route: '/about-us', activeKey: 'aboutUs' },
     { name: t('common.news'), route: '/news', activeKey: 'news' },
     { name: t('common.invitedSpeakers'), route: '/invited-speakers', activeKey: 'invitedSpeakers' },
-    { name: t('common.conferenceInformation'), route: '/conference-information', activeKey: 'conferenceInformation' },
+    {
+        name: t('common.conferenceInformation'), route: '', activeKey: 'conferenceInformation', subMenu: [
+            { name: t('common.conferenceInformation'), route: '/conference-information', activeKey: 'conferenceInformationPage' },
+            { name: t('common.transportation'), route: '/transportation', activeKey: 'transportation' },
+            { name: t('common.accommodation'), route: '/accommodation', activeKey: 'accommodation' },
+        ]
+    },
     {
         name: t('common.seminarRegistration'), route: '', activeKey: 'seminarRegistration', subMenu: [
             { name: t('common.registrationFee'), route: '/registration-fee', activeKey: 'registrationFee' },
@@ -198,92 +151,55 @@ const primaryMenuItems = computed(() => [
             { name: t('common.abstractSubmission'), route: '/abstract-submission', activeKey: 'abstractSubmission' },
         ]
     },
-])
-
-// 次級菜單項目 (在螢幕寬度不足以顯示所有 primary menu 項目時會顯示在 sub-menu 中)
-const secondaryMenuItems = computed(() => [
-    { name: t('common.transportation'), route: '/transportation', activeKey: 'transportation' },
-    { name: t('common.accommodation'), route: '/accommodation', activeKey: 'accommodation' },
-    { name: t('common.sponsorList'), route: '/sponsor-list', activeKey: 'sponsorList' }
+    { name: t('common.sponsorList'), route: '/sponsor-list', activeKey: 'sponsorList' },
 ])
 
 const openedMenu = ref('')
 
-// 次級菜單狀態
-const secondaryMenuState = ref({
-    isOpen: false,
-    toggleMenu: () => {
-        secondaryMenuState.value.isOpen = !secondaryMenuState.value.isOpen
-        galleryMenuState.value.isOpen = false;
-        memberMenuState.value.isOpen = false;
-        translationMenuState.value.isOpen = false;
-    }
-})
+// 打開任一下拉選單前先收合其他所有選單, 同一時間只會有一個展開
+const toggleExclusive = (state: { value: { isOpen: boolean } }) => {
+    const nextOpen = !state.value.isOpen
+    closeAllMenus()
+    state.value.isOpen = nextOpen
+}
 
 // Gallery 菜單狀態
 const galleryMenuState = ref({
     isOpen: false,
-    toggleMenu: () => {
-        galleryMenuState.value.isOpen = !galleryMenuState.value.isOpen
-        // secondaryMenuState.value.isOpen = false;
-        memberMenuState.value.isOpen = false;
-        translationMenuState.value.isOpen = false;
-
-    }
+    toggleMenu: () => toggleExclusive(galleryMenuState)
 })
 
 const memberMenuState = ref({
     isOpen: false,
-    toggleMenu: () => {
-        memberMenuState.value.isOpen = !memberMenuState.value.isOpen
-        secondaryMenuState.value.isOpen = false;
-        galleryMenuState.value.isOpen = false;
-        translationMenuState.value.isOpen = false;
-
-    }
+    toggleMenu: () => toggleExclusive(memberMenuState)
 })
 
 const translationMenuState = ref({
     isOpen: false,
-    toggleMenu: () => {
-        translationMenuState.value.isOpen = !translationMenuState.value.isOpen
-        secondaryMenuState.value.isOpen = false;
-        galleryMenuState.value.isOpen = false;
-    }
+    toggleMenu: () => toggleExclusive(translationMenuState)
 })
 
 
 
+// 高亮項目由目前路由推算, 不論怎麼跳轉都會同步
+const { activeMenuKey } = useActiveMenuKey()
+
 // PC 模式下 active menu 狀態
 const pcModeActiveItemState = ref({
-    activedItem: '',
-    setActiveItem: (item: string) => {
-        pcModeActiveItemState.value.activedItem = item
-        secondaryMenuState.value.isOpen = false;
-        galleryMenuState.value.isOpen = false;
-        memberMenuState.value.isOpen = false;
-
-        if (item === 'registrationFee' || item === 'registrationForm') {
-            pcModeActiveItemState.value.activedItem = '';
-        }
+    // 點選單時只需收合下拉, 高亮交給路由
+    setActiveItem: (_item: string) => {
+        closeAllMenus()
     },
     validActive: (item: string) => {
-        return pcModeActiveItemState.value.activedItem === item ? 'active' : ''
+        // 下拉選單展開中也維持高亮
+        return activeMenuKey.value === item || openedMenu.value === item ? 'active' : ''
     }
 })
 
 const handleSubMenuClick = (menuKey: string) => {
-    openedMenu.value =
-        openedMenu.value === menuKey
-            ? ''
-            : menuKey
-
-    pcModeActiveItemState.value.activedItem = menuKey
-
-    secondaryMenuState.value.isOpen = false
-    galleryMenuState.value.isOpen = false
-    memberMenuState.value.isOpen = false
-    translationMenuState.value.isOpen = false
+    const nextOpened = openedMenu.value === menuKey ? '' : menuKey
+    closeAllMenus()
+    openedMenu.value = nextOpened
 }
 
 
@@ -307,7 +223,6 @@ const handleLogout = () => {
 const closeAllMenus = () => {
     openedMenu.value = ''
 
-    secondaryMenuState.value.isOpen = false
     galleryMenuState.value.isOpen = false
     memberMenuState.value.isOpen = false
     translationMenuState.value.isOpen = false
@@ -376,6 +291,11 @@ onMounted(() => {
         // Logo區域
         .logo-container {
             width: auto;
+            margin-right: 1.5rem;
+
+            @media screen and (max-width: 1280px) {
+                margin-right: 1rem;
+            }
 
             .logo-link {
                 .logo-image-box {
@@ -412,8 +332,10 @@ onMounted(() => {
                 display: flex;
                 align-items: center;
                 line-height: 1.2rem;
+                white-space: nowrap;
 
-                &:hover {
+                &:hover,
+                &.active {
                     cursor: pointer;
                     background-color: #243f67;
                     color: white;
@@ -424,10 +346,6 @@ onMounted(() => {
                 display: flex;
                 align-items: flex-start;
                 gap: 0.2rem;
-            }
-
-            .hidden-menu-box {
-                display: none;
             }
 
             .sub-menu-box {
@@ -442,7 +360,9 @@ onMounted(() => {
                 align-items: flex-start;
                 gap: 1rem;
                 z-index: 1000;
-                width: 8rem;
+                // 依最長項目撐開, 避免英文長標籤溢出、hover 時被背景蓋住
+                width: max-content;
+                min-width: 8rem;
 
                 .menu-title {
                     color: white;
@@ -461,7 +381,9 @@ onMounted(() => {
                     font-size: 1.2rem;
                     text-align: center;
                     width: 100%;
-                    // padding: 0.5rem;
+                    padding: 0.2rem 0.5rem;
+                    box-sizing: border-box;
+                    white-space: nowrap;
                     border-radius: 8px;
 
                     &:hover {
@@ -514,19 +436,39 @@ onMounted(() => {
 
             @media screen and (max-width: 1440px) {
                 font-size: 1rem;
-
-                .secondary-menu-box {
-                    display: none;
-                }
-
-                .hidden-menu-box {
-                    display: block;
-                }
-
             }
 
             @media screen and (max-width: 940px) {
                 display: none;
+            }
+        }
+
+        // 英文標籤較長: 縮小字級/間距
+        &.lang-en .menu-box {
+
+            .menu-item,
+            .menu-title {
+                font-size: 1.05rem;
+                padding: 0.5rem 0.6rem;
+            }
+
+            @media screen and (max-width: 1280px) {
+                gap: 0.6rem;
+
+                .menu-item,
+                .menu-title {
+                    font-size: 0.95rem;
+                    padding: 0.4rem 0.5rem;
+                }
+            }
+
+            @media screen and (max-width: 1100px) {
+                gap: 0.4rem;
+
+                .menu-item,
+                .menu-title {
+                    font-size: 0.9rem;
+                }
             }
         }
 

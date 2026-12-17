@@ -1,6 +1,7 @@
 <template>
     <main class="common-section">
-        <BannerCarousel></BannerCarousel>
+        <!-- <BannerCarousel></BannerCarousel> -->
+         <Banner></Banner>
 
         <div class="main-section">
             <div class="content">
@@ -62,20 +63,20 @@
     </main>
 </template>
 <script lang="ts" setup>
-import BannerCarousel from '@/components/layout/BannerCarousel.vue';
+import Banner from '@/components/layout/Banner.vue';
 // import CountdownTimer from '@/components/CountdownTimer.vue';
 import News from '@/components/home/News.vue';
 import QuickLinks from '@/components/home/QuickLinks.vue';
 import KeyDate from '@/components/home/KeyDate.vue';
 import { useI18n } from 'vue-i18n';
 
-useSeoMeta({
-    title: 'TSESS 2026 | Taiwan Society of Endoscopic and Single Site Surgery Conference 2026',
-    description: 'Welcome to the TSESS 2026 (Taiwan Society of Endoscopic and Single Site Surgery Conference) Conference 2026, held in Taipei from November 14-15, 2026. Explore the latest advancements in sustainable perfect form and safety, bringing together global experts for exchange and collaboration.',
-    keywords: 'Home,TSESS,TSESS 2026,2026 TSESS'
-})
 
 const { locale, setLocale, t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.home.title'),
+    description: () => t('seo.home.description'),
+    keywords: () => t('seo.home.keywords'),
+});
 
 const eventDate = new Date('2026-11-14T00:00:00');
 

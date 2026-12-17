@@ -90,9 +90,12 @@
     </div>
 </template>
 <script setup lang="ts">
+definePageMeta({ middleware: 'require-auth' });
+
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import Banner from '@/components/layout/Banner.vue';
 const router = useRouter()
+const localePath = useLocalePath()
 
 const isDisabled = ref(false)
 const checkDate = () => {
@@ -138,7 +141,7 @@ const getMemberInfo = async () => {
             type: 'error',
             duration: 3000,
         });
-        router.push("/login")
+        router.push(localePath('/login'))
     }
 }
 
@@ -167,7 +170,7 @@ const getOrderStatus = async () => {
             type: 'error',
             duration: 3000,
         });
-        router.push("/login")
+        router.push(localePath('/login'))
     }
 
 

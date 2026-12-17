@@ -85,6 +85,8 @@
 </template>
 
 <script lang="ts" setup>
+definePageMeta({ middleware: 'require-auth' });
+
 import Banner from '@/components/layout/Banner.vue';
 import Title from '@/components/layout/Title.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
@@ -250,7 +252,7 @@ const submit = async (formEl: FormInstance | undefined) => {
             console.log(res);
             if (res.code === 200) {
                 ElMessage.success('Submit success!');
-                router.push(localePath('/abstract'));
+                router.push(localePath('/abstract-list'));
             } else {
                 ElMessage.error('Submit failed!');
             }

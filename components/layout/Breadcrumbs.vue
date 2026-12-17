@@ -3,8 +3,8 @@
         <div class="temp-box"></div>
         <el-breadcrumb class="breadcrumb" :separator-icon="ArrowRight">
             <el-breadcrumb-item :to="{ path: '/' }">{{ t('common.home') }}</el-breadcrumb-item>
-            <el-breadcrumb-item v-if="props.firstRoute">{{ props.firstRoute }}</el-breadcrumb-item>
-            <el-breadcrumb-item v-if="props.secoundRoute">{{ props.secoundRoute }}</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="props.firstRoute" :to="props.firstTo ? { path: localePath(props.firstTo) } : undefined">{{ props.firstRoute }}</el-breadcrumb-item>
+            <el-breadcrumb-item v-if="props.secoundRoute" :to="props.secoundTo ? { path: localePath(props.secoundTo) } : undefined">{{ props.secoundRoute }}</el-breadcrumb-item>
         </el-breadcrumb>
     </div>
 </template>
@@ -13,10 +13,14 @@ import { ArrowRight } from '@element-plus/icons-vue'
 
 const props = defineProps<{
     firstRoute: string,
-    secoundRoute: string
+    secoundRoute: string,
+    // 選填: 設定後該層可點擊返回 (傳入未加語系前綴的路徑, 例如 '/group')
+    firstTo?: string,
+    secoundTo?: string
 }>();
 
 const { t } = useI18n();
+const localePath = useLocalePath();
 
 </script>
 <style lang="scss" scoped>

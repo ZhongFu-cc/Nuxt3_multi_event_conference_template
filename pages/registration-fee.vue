@@ -61,6 +61,11 @@ import Banner from '@/components/layout/Banner.vue';
 import Title from '@/components/layout/Title.vue';
 
 const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.registrationFee.title'),
+    description: () => t('seo.registrationFee.description'),
+    keywords: () => t('seo.registrationFee.keywords'),
+});
 </script>
 <style lang="scss" scoped>
 .common-section {

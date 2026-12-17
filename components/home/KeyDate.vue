@@ -14,10 +14,10 @@
                 <li class="key-date-item">
                     <div class="key-date-info">
                         <p class="date-box">
-                        <div class="detail-box">
+                        <span class="detail-box">
                             <span class="day">{{ $t('common.sep1') }}</span>
                             <span class="month">{{ $t('common.sep') }}</span>
-                        </div>
+                        </span>
                         <span class="year">2026</span>
                         </p>
                         <p class="info">{{ $t('common.keyDate2') }}</p>
@@ -29,10 +29,10 @@
                 <li class="key-date-item">
                     <div class="key-date-info">
                         <p class="date-box">
-                            <div class="detail-box">
+                            <span class="detail-box">
                                 <span class="day">{{ $t('common.nov1') }}</span>
                                 <span class="month">{{ $t('common.nov') }}</span>
-                            </div>
+                            </span>
                             <span class="year">2026</span>
                         </p>
                         <p class="info">{{ $t('submission.submissionDeadlineStage') }}</p>
@@ -44,10 +44,10 @@
                 <li class="key-date-item">
                     <div class="key-date-info">
                         <p class="date-box">
-                            <div class="detail-box">
+                            <span class="detail-box">
                                 <span class="day">{{ $t('common.dec1') }}</span>
                                 <span class="month">{{ $t('common.dec') }}</span>
-                            </div>
+                            </span>
                             <span class="year">2026</span>
                         </p>
                         <p class="info">{{ $t('common.keyDate1') }}</p>

@@ -3,56 +3,81 @@
         <Banner />
         <Breadcrumbs :first-route="t('common.memberCenter')" :secound-route="t('common.payment')" />
 
-        <div class="table-section">
-            <div class="table-box">
-                <table class="orders-table none">
-                    <thead>
-                        <tr class="header-row">
-                            <th>{{ t('common.item') }}</th>
-                            <th>{{ t('common.paymentAmount') }} (TWD)</th>
-                            <th :colspan="2">{{ t('common.paymentStatus') }}</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="(item, index) in orderList" :key="item.ordersId" :class="isEvenOrOdd(index)">
-                            <td class="first-col">
-                                <div>
-                                    <p v-for="(product, index) in item.ordersItemList" :key="product.ordersItemId">
-                                        {{ Number(index) + 1 }}.
-                                        {{ product.productName }} —
-                                        {{ product.subtotal}}
-                                    </p>
-                                </div>
-                            </td>
-                            <td>
-                                {{item.totalAmount }}
-                            </td>
-                            <td class="last-col">
-                                {{ enums.payMentStatus[item.status] }}
-                            </td>
-                            <td v-if="item.status === 0 || item.status === 3" class="not-pay"
-                                :class="isPayDisabled(item) ? 'disabled' : ''"
-                                @click="getOrders(item.ordersId, !isPayDisabled(item))">
-                                <span>{{ t('common.payNow') }}</span>
-                            </td>
-                            <td v-if="item.status === 2" class="completed">
-                                <span>
-                                    <el-icon>
-                                        <ElIconCircleCheckFilled />
-                                    </el-icon>
-                                </span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </div>
+        <ClientOnly>
+            <section class="order-section" v-loading="isLoading">
+                <!-- 無訂單 -->
+                <div v-if="!isLoading && sortedOrders.length === 0" class="empty">
+                    <p>{{ t('common.noOrders') }}</p>
+                    <el-button class="primary-btn" type="primary" @click="router.push(localePath('/event-registration'))">
+                        {{ t('common.eventRegistration') }}
+                    </el-button>
+                </div>
+
+                <article v-for="order in sortedOrders" :key="order.ordersId" class="order-card">
+                    <header class="order-head">
+                        <div class="order-meta">
+                            <span>{{ t('common.orderDate') }}：{{ formatDate(order.createDate) }}</span>
+                            <span>{{ t('common.orderNo') }}：{{ shortOrderNo(order.ordersId) }}</span>
+                        </div>
+                        <span class="status-tag" :class="`status-${order.status}`">
+                            {{ statusLabel[order.status] ?? order.status }}
+                        </span>
+                    </header>
+
+                    <!-- 項目: 後端以 # 串接活動名稱 -->
+                    <div class="order-items">
+                        <p class="section-label">{{ t('common.item') }}</p>
+                        <ul>
+                            <li v-for="(name, index) in getItemNames(order)" :key="index">{{ name }}</li>
+                        </ul>
+                    </div>
+
+                    <div class="order-amount">
+                        <template v-if="Number(order.totalDiscountAmount) > 0">
+                            <div class="amount-row">
+                                <span>{{ t('common.originalTotal') }}</span>
+                                <span>{{ formatMoney(order.originalTotalAmount) }}</span>
+                            </div>
+                            <div v-for="discount in order.appliedDiscounts || []" :key="discount.packageId"
+                                class="amount-row is-discount">
+                                <span>{{ t('common.discount') }}・{{ discount.packageName }}</span>
+                                <span>- {{ formatMoney(discount.discount) }}</span>
+                            </div>
+                        </template>
+                        <div class="amount-row is-total">
+                            <span>{{ t('common.finalPrice') }}</span>
+                            <span>{{ formatMoney(order.totalAmount) }}</span>
+                        </div>
+                    </div>
+
+                    <p v-if="order.remark" class="order-remark">{{ t('common.orderRemark') }}：{{ order.remark }}</p>
+
+                    <footer class="order-action">
+                        <el-button v-if="isPayable(order)" class="pay-btn" type="primary"
+                            :disabled="isPayDisabled(order)" @click="getOrders(order.ordersId, !isPayDisabled(order))">
+                            {{ t('common.payNow') }}
+                        </el-button>
+                        <span v-else-if="order.status === 'payment-success'" class="completed">
+                            <el-icon>
+                                <ElIconCircleCheckFilled />
+                            </el-icon>
+                            {{ t('common.paymentCompleted') }}
+                        </span>
+                        <span v-else-if="order.status === 'pending-confirmation'" class="pending">
+                            {{ t('common.pendingConfirmationNotice') }}
+                        </span>
+                    </footer>
+                </article>
+            </section>
+        </ClientOnly>
 
         <div v-html="form" ref="formRef" style="display: none;"></div>
     </main>
 </template>
 
 <script lang="ts" setup>
+definePageMeta({ middleware: 'require-auth' });
+
 import Banner from '@/components/layout/Banner.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
 import { useSetting } from '@/composables/useSetting';
@@ -62,14 +87,17 @@ import { useSetting } from '@/composables/useSetting';
 // ==========================================
 const { t } = useI18n();
 const { setting } = useSetting();
+const router = useRouter();
+const localePath = useLocalePath();
 
 // DOM Refs
 const formRef = ref<HTMLDivElement | null>(null);
 
 // Page Data States
 const memberInfo = ref<any>({});
-const orderList = reactive<OrdersVO[]>([]);
+const orderList = ref<OrdersVO[]>([]);
 const form = ref<any>()
+const isLoading = ref(true);
 
 // Payment Modal States
 const isOverDeadline = ref(false);
@@ -77,58 +105,32 @@ const isOverDeadline = ref(false);
 // ==========================================
 // 2. Types & Interfaces
 // ==========================================
-interface Order {
-    itemsSummary: string;
-    totalAmount: number;
-    status: number;
-    ordersId: string;
-}
+type OrderStatus = 'unpaid' | 'pending-confirmation' | 'payment-success' | 'payment-failed';
 
-interface OrdersItem {
-    ordersItemId: string;
-    productType: string;
-    productName: string;
-    quantity: number;
-    unitPrice: number;
-    subtotal: number;
-}
-
-interface MembershipDueDetail {
-    rocYear: number;
-    adYear: number;
-    amount: number;
-}
-
+// 對應 GET /orders/owner 回傳的 Orders (Long 為字串)
 interface OrdersVO {
     ordersId: string,
     itemsSummary: string,
+    originalTotalAmount: number,
+    totalDiscountAmount: number,
+    appliedDiscounts: { packageId: string, packageName: string, discount: number }[] | null,
     totalAmount: number,
-    status: number,
-    registrationFee: number,
-    membershipDue: number,
-    membershipDueDetails: MembershipDueDetail[],
-    ordersItemList: OrdersItem[];
+    status: OrderStatus,
+    remark: string | null,
+    createDate: string,
 }
 
 // ==========================================
 // 3. Constants & Enums
 // ==========================================
 
-const enums = {
-    payMentStatus: {
-        0: t('common.notPay'),
-        1: t('common.confirming'),
-        2: t('common.paymentCompleted'),
-        3: t('common.paymentFailed'),
-    } as Record<number, string>,
-    paymentBtnColor: {
-        0: 'success',
-        2: 'warning',
-    } as Record<number, string>,
-};
-
-
-
+// 後端 OrderStatusEnum 以字串輸出
+const statusLabel = computed<Record<string, string>>(() => ({
+    'unpaid': t('common.notPay'),
+    'pending-confirmation': t('common.confirming'),
+    'payment-success': t('common.paymentCompleted'),
+    'payment-failed': t('common.paymentFailed'),
+}));
 
 // ==========================================
 // 4. Watchers
@@ -148,10 +150,12 @@ const getMemberInfo = async () => {
 };
 
 const getOrderListForOwner = async () => {
-    const res = await CSRrequest.get('/orders/owner');
-    console.log('res.data', res.data);
-    orderList.length = 0; // 清空原本的陣列
-    Object.assign(orderList, res.data);
+    try {
+        const res: any = await CSRrequest.get('/orders/owner');
+        orderList.value = res.code === 200 ? res.data : [];
+    } finally {
+        isLoading.value = false;
+    }
 };
 
 const getOrders = async (ordersId: string, isPayable: boolean) => {
@@ -175,18 +179,29 @@ const getOrders = async (ordersId: string, isPayable: boolean) => {
     }
 };
 
-
-
 // ==========================================
 // 6. Helper / Template Methods
 // ==========================================
-const isEvenOrOdd = (index: number) => {
-    return index % 2 === 0 ? 'even' : 'odd';
+
+// 新訂單在前
+const sortedOrders = computed(() =>
+    [...orderList.value].sort((a, b) => (b.createDate ?? '').localeCompare(a.createDate ?? '')));
+
+const getItemNames = (order: OrdersVO) => (order.itemsSummary ?? '').split('#').filter(Boolean);
+
+const isPayable = (order: OrdersVO) => order.status === 'unpaid' || order.status === 'payment-failed';
+
+const isPayDisabled = (order: OrdersVO) => {
+    return (memberInfo.value.groupRole === 'slave' && order.itemsSummary === 'Group Registration Fee') || isOverDeadline.value;
 };
 
-const isPayDisabled = (item: Order) => {
-    return (memberInfo.value.groupRole === 'slave' && item.itemsSummary === 'Group Registration Fee') || isOverDeadline.value;
-};
+// "2026-10-07 09:00:00" -> "2026-10-07 09:00"
+const formatDate = (value: string) => value ? value.slice(0, 16) : '';
+
+// 完整 ID 過長, 顯示後 8 碼
+const shortOrderNo = (ordersId: string) => String(ordersId).slice(-8);
+
+const formatMoney = (value: number) => `NT$ ${Number(value ?? 0).toLocaleString()}`;
 
 // 7. Lifecycle Hooks
 // ==========================================
@@ -197,417 +212,206 @@ onMounted(() => {
 </script>
 
 <style lang="scss" scoped>
+$card-border: #e4ebe9;
+$label-color: #363838;
+$muted-color: #8a9496;
+
 .common-section {
     font-family: $common-section-font-family;
 
-    :deep(.remit-dialog) {
-        .el-dialog {
-            border-radius: 24px;
-            padding: 0.5rem;
-        }
-    }
-
-    .dialog-title-box {
-        h2 {
-            margin: 0;
-            color: #34282d;
-            font-size: 1.5rem;
-        }
-
-        p {
-            margin: 0.75rem 0 0;
-            color: #6d5f65;
-            line-height: 1.7;
-        }
-    }
-
-    .dialog-content {
-        .input-caption {
-            margin: 0 0 0.5rem;
-            color: #6d5f65;
-            font-weight: 600;
-        }
-
-        .saved-remit-info {
-            padding: 0.75rem 0.85rem;
-            border: 1px solid #e5d3d7;
-            border-radius: 10px;
-            background-color: #faf6f7;
-
-            p {
-                margin: 0;
-                font-size: 0.92rem;
-                color: #7a646a;
-            }
-
-            .el-input {
-                display: block;
-                margin-top: 1rem;
-                font-size: 1.15rem;
-                letter-spacing: 0.08em;
-                color: #3f2f35;
-            }
-        }
-
-        .dialog-error {
-            margin: 0.75rem 0 0;
-            color: #c45656;
-            font-size: 0.95rem;
-        }
-    }
-
-    .dialog-actions {
-        display: flex;
-        justify-content: flex-end;
-        gap: 0.75rem;
-
-        @media screen and (max-width: 640px) {
-            flex-direction: column;
-
-            :deep(.el-button) {
-                width: 100%;
-                margin-left: 0;
-            }
-        }
-    }
-
-    .table-section {
-        margin-top: 1rem;
-        padding: 2rem;
+    .order-section {
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        gap: 1.25rem;
+        width: 100%;
+        max-width: 860px;
+        min-height: 16rem;
+        margin: 1.5rem auto 3rem;
+        padding: 0 1rem;
+        box-sizing: border-box;
+    }
+
+    .empty {
+        display: flex;
+        flex-direction: column;
         align-items: center;
+        gap: 1rem;
+        padding: 3rem 1rem;
+        border: 1px dashed $card-border;
+        border-radius: 16px;
+        background-color: white;
+        color: $muted-color;
 
-        .table-box {
-            background: white;
-            border-radius: 20px;
-            padding: 2rem;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, .06);
+        p {
+            margin: 0;
+        }
+    }
 
-            @media screen and (max-width: 640px) {
-                overflow-x: visible;
-                padding: 0.75rem;
-            }
+    .order-card {
+        padding: 1.5rem 1.75rem;
+        border: 1px solid $card-border;
+        border-radius: 16px;
+        background-color: white;
+        box-shadow: 0 4px 18px rgba(112, 145, 148, 0.08);
 
-            .info {
-                display: inline-flex;
-                align-items: center;
-                gap: 0.5rem;
-                width: fit-content;
-                margin: 0 0 0.85rem;
-                padding: 0.55rem 0.8rem;
-                border-radius: 10px;
-                border: 1px solid #537676;
-                background-color: #537676;
-                font-size: 0.95rem;
-                font-weight: 600;
-                color: #b94858;
-                line-height: 1.45;
+        @media screen and (max-width: 640px) {
+            padding: 1.25rem 1rem;
+        }
+    }
 
-                &::before {
-                    content: '!';
-                    display: inline-flex;
-                    justify-content: center;
-                    align-items: center;
-                    width: 1.1rem;
-                    height: 1.1rem;
-                    border-radius: 999px;
-                    background-color: #b94858;
-                    color: #fff;
-                    font-size: 0.75rem;
-                    font-weight: 700;
-                    flex-shrink: 0;
-                }
-            }
+    .order-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: 1rem;
+        padding-bottom: 1rem;
+        border-bottom: 1px dashed $card-border;
 
-            .taiwan {
-                td {
-                    border-right: 1px white solid;
-                }
+        .order-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.25rem 1.25rem;
+            font-size: 0.9rem;
+            color: $muted-color;
+        }
+    }
 
-                .odd {
-                    td {
-                        &:not(:last-child) {
-                            position: relative;
+    .status-tag {
+        flex-shrink: 0;
+        padding: 0.25rem 0.75rem;
+        border-radius: 999px;
+        font-size: 0.85rem;
+        font-weight: 700;
+        white-space: nowrap;
 
-                            &::after {
-                                position: absolute;
-                                top: 0px;
-                                right: -1px;
-                                content: '';
-                                display: block;
-                                width: 1px;
-                                height: 100%;
-                                background-color: #E8979E;
-                                z-index: 10;
-                            }
-                        }
-                    }
-                }
-            }
-
-            .orders-table {
-                width: 100%;
-                min-width: 760px;
-                border-collapse: separate;
-                border-spacing: 0 0.75rem;
-                font-size: clamp(1rem, 1.4vw, 1.1rem);
-                background: transparent;
-
-                @media screen and (max-width: 768px) {
-                    min-width: 640px;
-                }
-
-                th {
-                    padding: 1rem;
-                    background: linear-gradient(135deg, #537676 0%, #6e9393 100%);
-                    color: #fff;
-                    font-size: 0.95rem;
-                    font-weight: 700;
-                    letter-spacing: 0.03em;
-                    text-transform: uppercase;
-                    white-space: nowrap;
-                    text-align: left;
-                    border: none;
-
-                    &:first-child {
-                        border-top-left-radius: 12px;
-                        border-bottom-left-radius: 12px;
-                    }
-
-                    &:last-child {
-                        border-top-right-radius: 12px;
-                        border-bottom-right-radius: 12px;
-                    }
-                }
-
-                tbody {
-                    tr {
-                        transition: all 0.25s ease;
-
-                        &:hover {
-                            transform: translateY(-2px);
-
-                            td {
-                                box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-                            }
-                        }
-
-                        td {
-                            padding: 1rem;
-                            font-weight: 600;
-                            vertical-align: middle;
-                            transition: all 0.25s ease;
-                        }
-
-                        &.even {
-                            td {
-                                background: $main-color;
-                                color: #fff;
-                            }
-                        }
-
-                        &.odd {
-                            td {
-                                background: #fff;
-                                color: #e8979e;
-                            }
-                        }
-                    }
-                }
-
-                .first-col {
-                    border-top-left-radius: 12px;
-                    border-bottom-left-radius: 12px;
-                }
-
-                .last-col {
-                    white-space: nowrap;
-                }
-
-                td:last-child {
-                    border-top-right-radius: 12px;
-                    border-bottom-right-radius: 12px;
-                }
-
-                .temp-col {
-                    width: 8px;
-                    padding: 0;
-                    background: transparent !important;
-                    box-shadow: none !important;
-                }
-
-                .completed {
-                    background: linear-gradient(135deg, #32c315, #26ae07) !important;
-                    color: #fff !important;
-                    text-align: center;
-                    cursor: default;
-                    min-width: 140px;
-                    font-weight: 700;
-                    white-space: nowrap;
-
-                    .el-icon {
-                        font-size: 1.1rem;
-                    }
-                }
-
-                .not-pay {
-                    background: linear-gradient(135deg, #f2a14a, #d77102) !important;
-                    color: #fff !important;
-                    text-align: center;
-                    min-width: 140px;
-                    font-weight: 700;
-                    cursor: pointer;
-                    white-space: nowrap;
-
-                    &:hover {
-                        transform: translateY(-2px);
-                        box-shadow: 0 10px 24px rgba(218, 159, 97, 0.3);
-                    }
-
-                    &:active {
-                        transform: translateY(0);
-                    }
-
-                    &.disabled {
-                        opacity: 0.5;
-                        cursor: not-allowed;
-                        pointer-events: none;
-                    }
-                }
-
-                @media screen and (max-width: 640px) {
-                    display: block;
-                    min-width: unset;
-                    width: 100%;
-                    border-spacing: 0;
-
-                    thead {
-                        display: none;
-                    }
-
-                    tbody {
-                        display: flex;
-                        flex-direction: column;
-                        gap: 1rem;
-                    }
-
-                    tr {
-                        display: block;
-                        overflow: hidden;
-                        border-radius: 16px;
-                        border: 1px solid rgba(232, 151, 158, 0.2);
-                        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.05);
-
-                        &.even {
-                            background: #fdf5f6;
-                        }
-
-                        &.odd {
-                            background: #fff;
-                        }
-
-                        td {
-                            display: flex !important;
-                            align-items: center;
-                            padding: 0;
-                            min-height: 56px;
-                            background: transparent !important;
-                            border-bottom: 1px solid rgba(232, 151, 158, 0.15);
-                            box-shadow: none !important;
-
-                            &::before {
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                min-width: 7rem;
-                                padding: 0.85rem;
-                                font-size: 0.78rem;
-                                font-weight: 700;
-                                letter-spacing: 0.05em;
-                                color: #fff;
-                                background: #e8979e;
-                                flex-shrink: 0;
-                                align-self: stretch;
-                            }
-
-                            &:nth-child(1)::before {
-                                content: 'Item';
-                            }
-
-                            &:nth-child(2)::before {
-                                content: 'Amount';
-                            }
-
-                            &:nth-child(3)::before {
-                                content: 'Status';
-                            }
-
-                            padding-right: 1rem;
-                            line-height: 1.5;
-                            word-break: break-word;
-                        }
-
-                        td:last-child {
-                            border-bottom: none;
-                        }
-                    }
-
-                    .temp-col {
-                        display: none !important;
-                    }
-
-                    .not-pay,
-                    .completed {
-                        justify-content: center;
-                        min-width: unset;
-                        width: 100%;
-                        border-radius: 0 !important;
-                        padding: 1rem;
-
-                        &::before {
-                            display: none !important;
-                        }
-                    }
-                }
-            }
+        &.status-unpaid {
+            background-color: #fdf0e1;
+            color: #c46a00;
         }
 
-        .payment-info {
-            display: flex;
-            flex-direction: column;
-            gap: 0.4rem;
-            margin-bottom: 1rem;
-            padding: 1rem 1.15rem;
-            border-radius: 14px;
-            border: 1px solid #f0d3d8;
-            background: linear-gradient(180deg, #fff7f8 0%, #fffefe 100%);
-            box-sizing: border-box;
-            font-size: 1.05rem;
+        &.status-pending-confirmation {
+            background-color: #e8eef7;
+            color: #243f67;
+        }
+
+        &.status-payment-success {
+            background-color: #e3f5e1;
+            color: #26800f;
+        }
+
+        &.status-payment-failed {
+            background-color: #fbe6e6;
+            color: #c45656;
+        }
+    }
+
+    .section-label {
+        margin: 1rem 0 0.5rem;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: $muted-color;
+    }
+
+    .order-items ul {
+        margin: 0;
+        padding-left: 1.25rem;
+
+        li {
+            padding: 0.2rem 0;
             font-weight: 600;
-            text-align: start;
-            width: min(100%, 1120px);
+            color: $label-color;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+        }
+    }
 
-            p {
-                margin: 0;
-                color: #6a4d55;
-                line-height: 1.6;
+    .order-amount {
+        margin-top: 1rem;
+        padding: 0.75rem 1rem;
+        border-radius: 12px;
+        background-color: #f7f9f9;
+
+        .amount-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 1rem;
+            padding: 0.2rem 0;
+            color: $label-color;
+
+            &.is-discount {
+                color: #3f6b5a;
             }
 
-            p:first-child {
-                color: #8a3e4d;
+            &.is-total {
+                font-size: 1.15rem;
+                font-weight: 700;
             }
 
-            @media screen and (max-width: 1048px) {
-                font-size: 1rem;
-                padding: 0.85rem 0.9rem;
-                gap: 0.35rem;
+            // 上方有原價/折扣時才加分隔線
+            &.is-total:not(:first-child) {
+                margin-top: 0.4rem;
+                padding-top: 0.6rem;
+                border-top: 1px solid $card-border;
             }
+        }
+    }
 
-            @media screen and (max-width: 640px) {
-                font-size: 0.95rem;
+    .order-remark {
+        margin: 0.75rem 0 0;
+        font-size: 0.85rem;
+        color: $muted-color;
+    }
+
+    .order-action {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 1rem;
+
+        .completed {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            font-weight: 700;
+            color: #26800f;
+        }
+
+        .pending {
+            font-weight: 600;
+            color: #243f67;
+        }
+
+        @media screen and (max-width: 640px) {
+            justify-content: stretch;
+
+            .pay-btn {
+                width: 100%;
             }
+        }
+    }
+
+    .pay-btn,
+    .primary-btn {
+        min-width: 10rem;
+        height: 44px;
+        border: none;
+        border-radius: 12px;
+        background-color: #e08a2c;
+        font-weight: 700;
+
+        &:hover:not(.is-disabled) {
+            background-color: #c97519;
+        }
+
+        &.is-disabled {
+            background-color: #e6c9a8;
+        }
+    }
+
+    .primary-btn {
+        background-color: $main-color;
+
+        &:hover {
+            background-color: #5b7a7d;
         }
     }
 }

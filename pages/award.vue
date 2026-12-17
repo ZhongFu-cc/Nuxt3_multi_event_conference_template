@@ -11,6 +11,13 @@
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import Title from '@/components/layout/Title.vue';
 
+const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.award.title'),
+    description: () => t('seo.award.description'),
+    keywords: () => t('seo.award.keywords'),
+});
+
 </script>
 <style lang="scss" scoped>
 .common-section {

@@ -73,6 +73,11 @@ import placeIcon from '@/assets/img/PlaceRound.svg'
 import phoneIcon from '@/assets/img/LocalPhoneRound.svg'
 
 const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.accommodation.title'),
+    description: () => t('seo.accommodation.description'),
+    keywords: () => t('seo.accommodation.keywords'),
+});
 
 const hotels = computed(() => [
     {
@@ -110,11 +115,6 @@ const hotels = computed(() => [
     }
 ]);
 
-useSeoMeta({
-    title: () => t('common.accommodationSeoTitle'),
-    description: () => t('common.accommodationSeoDescription'),
-    keywords: () => t('common.accommodationSeoKeywords'),
-});
 </script>
 <style lang="scss" scoped>
 .common-section {

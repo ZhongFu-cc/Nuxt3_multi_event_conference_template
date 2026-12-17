@@ -84,11 +84,12 @@
 import Banner from '@/components/layout/Banner.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
 import Title from '@/components/layout/Title.vue';
+
 const { t, locale } = useI18n();
 useSeoMeta({
-    title: '關於我們',
-    description: '了解更多關於我們的組織、使命和價值觀。探索我們如何在世界上產生影響。',
-    keywords: 'about us, TSESS, TSESS, TSESS2026, TSESS2026, 關於我們, 台中國際乳癌研討會 , 乳癌研討會, 乳癌, 乳癌教育, 乳癌防治, 中華民國乳癌教育暨防治學會, 中國醫藥大學附設醫院, 中國醫藥大學, 台灣乳房醫學會, 中華民國外科醫學會',
+    title: () => t('seo.about.title'),
+    description: () => t('seo.about.description'),
+    keywords: () => t('seo.about.keywords'),
 });
 
 </script>

@@ -264,6 +264,11 @@ import Title from '@/components/layout/Title.vue'
 import backToTopIcon from '@/assets/img/top-button.png'
 
 const { t } = useI18n()
+useSeoMeta({
+    title: () => t('seo.submissionGuidelines.title'),
+    description: () => t('seo.submissionGuidelines.description'),
+    keywords: () => t('seo.submissionGuidelines.keywords'),
+});
 
 const showBackToTop = ref(false)
 

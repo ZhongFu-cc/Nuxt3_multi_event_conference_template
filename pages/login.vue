@@ -54,7 +54,7 @@
                 </el-form-item>
                 <div class="btn-section">
                     <p>{{ t('common.dontHaveAccount') }} &nbsp</p>
-                    <nuxt-link class="sign-text" to="/seminar-registration">{{t('common.signUp')}}</nuxt-link>
+                    <nuxt-link class="sign-text" :to="localePath('/sign-up')">{{t('common.signUp')}}</nuxt-link>
                 </div>
             </el-form>
         </div>
@@ -66,11 +66,6 @@ import Banner from '@/components/layout/Banner.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
 import Title from '@/components/layout/Title.vue';
 
-useSeoMeta({
-    title: '會員登入 | TSESS 2026',
-    description: 'TSESS 2026 會員登入頁面',
-    keywords: 'Login,Sign In,TSESS,TSESS 2026,2026 TSESS'
-})
 
 definePageMeta({
     middleware: 'auth' // 名稱對應檔名
@@ -79,12 +74,18 @@ definePageMeta({
 const localePath = useLocalePath();
 
 const router = useRouter();
+const route = useRoute();
 
 const captcha = reactive<any>({
 
 });
 
 const { t, locale } = useI18n();
+useSeoMeta({
+    title: () => t('seo.login.title'),
+    description: () => t('seo.login.description'),
+    keywords: () => t('seo.login.keywords'),
+});
 console.log('Current locale:', locale.value); // 檢查當前語言環境
 const attendeeType = ref<number>(0); // 0: 國內與會者, 1: Oversea Attendee
 // watch(locale, (newLocale) => {
@@ -152,7 +153,9 @@ const login = async (formEl: FormInstance | undefined) => {
                 localStorage.setItem(res.data.tokenName, 'Bearer ' + res.data.tokenValue);
                 formEl.resetFields();
                 useAuth().checkLoginState();
-                router.push(localePath('/member-center'))
+                // 只接受站內路徑, 避免被導向外部網站
+                const redirect = String(route.query.redirect ?? '')
+                router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : localePath('/member-center'))
             }
         } else {
             ElNotification.error({

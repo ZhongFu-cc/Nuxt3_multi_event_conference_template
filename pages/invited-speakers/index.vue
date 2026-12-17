@@ -20,8 +20,9 @@
 <script setup lang="ts">
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue'
 import Banner from '@/components/layout/Banner.vue';
-import Speaker from './components/speaker.vue';
+import Speaker from '@/components/invited-speakers/Speaker.vue';
 import Title from '@/components/layout/Title.vue';
+
 
 
 const speakers = reactive<any>([]);
@@ -29,6 +30,11 @@ const taiwaneseSpeakers = reactive<any>([]);
 const internationalSpeakers = reactive<any>([]);
 
 const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.invitedSpeakers.title'),
+    description: () => t('seo.invitedSpeakers.description'),
+    keywords: () => t('seo.invitedSpeakers.keywords'),
+});
 
 const getSpeakers = async () => {
   let res = await CSRrequest.get('/invited-speaker/pagination', {

@@ -8,7 +8,7 @@
                         {{ item.title }}
                     </li>
                     <li v-if="item.submenu && item.isShow" @click="setActiveItem(item)"
-                        :class="{ 'active': item.isActive }">
+                        :class="{ 'active': item.isActive || isGroupActive(item) }">
                         {{ item.title }}
                         <el-icon class="arrow" :class="{ 'is-active': item.isActive }">
                             <ElIconArrowDown />
@@ -16,7 +16,7 @@
                         <ul class="submenu" :class="{ 'is-open': item.isActive }">
                             <li v-for="subItem in item.submenu" :key="subItem.path">
                                 <nuxt-link class="sub-menu-item" :to="localePath(subItem.path)"
-                                    @click="handleClick(subItem.path)" :class="activeClass(subItem.path)">{{
+                                    @click="handleClick(subItem.path)" :class="subActiveClass(subItem.path)">{{
                                         subItem.title }}</nuxt-link>
                             </li>
                         </ul>
@@ -29,7 +29,7 @@
                 <el-card class="translation-card">
                     <p>Translation</p>
                     <ol>
-                        <li @click="setLang('zh')">繁體中文</li>
+                        <li @click="setLang('zh-TW')">繁體中文</li>
                         <li @click="setLang('en')">English</li>
                     </ol>
                 </el-card>
@@ -64,7 +64,13 @@ const menu = reactive<any>([
     { title: t('common.aboutUs'), path: '/about-us', isActive: false, isShow: true },
     { title: t('common.news'), path: '/news', isActive: false, isShow: true },
     { title: t('common.invitedSpeaker'), path: '/invited-speakers', isActive: false, isShow: true },
-    { title: t('common.conferenceInformation'), path: '/conference-information', isActive: false, isShow: true },
+    {
+        title: t('common.conferenceInformation'), path: '', isActive: false, isShow: true, submenu: [
+            { title: t('common.conferenceInformation'), path: '/conference-information', isActive: false },
+            { title: t('common.transportation'), path: '/transportation', isActive: false },
+            { title: t('common.accommodation'), path: '/accommodation', isActive: false },
+        ]
+    },
     {
         title: t('common.seminarRegistration'), path: '', isActive: false, isShow: true, submenu: [
             { title: t('common.registrationFee'), path: '/registration-fee', isActive: false },
@@ -77,8 +83,6 @@ const menu = reactive<any>([
             { title: t('common.abstractSubmission'), path: '/abstract-submission', isActive: false },
         ]
     },
-    { title: t('common.transportation'), path: '/transportation', isActive: false, isShow: true },
-    { title: t('common.accommodation'), path: '/accommodation', isActive: false, isShow: true },
     { title: t('common.sponsorList'), path: '/sponsor-list', isActive: false, isShow: true },
 ])
 
@@ -89,12 +93,33 @@ const setActiveItem = (item: any) => {
     activeItem.value = item.title
 }
 
-const activeClass = (item: string) => {
-    return router.currentRoute.value.path === item ? 'active' : ''
+const router = useRouter()
+const route = useRoute()
+
+// 高亮依目前路由推算, 英文版 /en 前綴與子頁 (如 /news-item/3) 都能對應
+const { activeMenuKey, getMenuKeyByPath, stripLocale } = useActiveMenuKey()
+
+// 一般項目: 同一個選單 key 即高亮 (例: /news-item/3 讓「最新消息」亮)
+const activeClass = (path: string) => {
+    return activeMenuKey.value !== '' && getMenuKeyByPath(path) === activeMenuKey.value ? 'active' : ''
 }
 
-const router = useRouter()
-console.log('router', router.currentRoute.value.path);
+// 子選單項目: 同組項目共用 key, 改用路徑精確比對, 避免同組全部一起亮
+const isSubPathActive = (path: string) => {
+    const current = stripLocale(route.path)
+    return current === path || current.startsWith(`${path}/`)
+}
+const subActiveClass = (path: string) => isSubPathActive(path) ? 'active' : ''
+
+// 有子選單的父項: 任一子項對應目前頁面即高亮
+const isGroupActive = (item: any) => {
+    return item.submenu.some((sub: any) => activeMenuKey.value !== '' && getMenuKeyByPath(sub.path) === activeMenuKey.value)
+}
+
+// 打開選單時, 自動展開包含目前頁面的子選單
+menu.forEach((item: any) => {
+    if (item.submenu) item.isActive = isGroupActive(item)
+})
 
 const handleClick = (path: string) => {
     router.push(localePath(path))
@@ -140,7 +165,9 @@ const logout = async () => {
 .mobile-menu {
     background-color: black;
     height: 100vh;
-    width: 60%;
+    // 英文標籤較長, 60% 寬會讓子選單折行, 改為較寬的抽屜並可捲動
+    width: min(85vw, 320px);
+    overflow-y: auto;
     position: fixed;
     top: 0rem;
     left: 0rem;
@@ -150,10 +177,10 @@ const logout = async () => {
 
     ol {
         list-style: none;
-        padding: 2rem 2rem;
+        padding: 2rem 1.25rem 3rem;
 
         li {
-            padding: 2rem 1rem 0 1rem;
+            padding: 1.25rem 0.75rem 0;
             font-size: 1.3rem;
             font-weight: bold;
             color: white;
@@ -204,7 +231,8 @@ const logout = async () => {
                 font-weight: bold;
                 display: block;
                 color: $main-content-color;
-                padding: 0.1rem 0 0 0;
+                padding: 0.5rem 0 0;
+                line-height: 1.4;
             }
 
             &.is-open {
@@ -221,7 +249,7 @@ const logout = async () => {
     background-color: #F0F0F0;
     opacity: 0.5;
     height: 100vh;
-    width: 40%;
+    width: calc(100% - min(85vw, 320px));
     position: fixed;
     top: 0rem;
     right: 0rem;

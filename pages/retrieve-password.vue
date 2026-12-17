@@ -32,6 +32,13 @@ import Title from '@/components/layout/Title.vue';
 
 import type { FormInstance, FormRules } from 'element-plus';
 
+const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.retrievePassword.title'),
+    description: () => t('seo.retrievePassword.description'),
+    keywords: () => t('seo.retrievePassword.keywords'),
+});
+
 const router = useRouter();
 const localePath = useLocalePath();
 

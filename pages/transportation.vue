@@ -205,10 +205,11 @@
 import Banner from '@/components/layout/Banner.vue';
 const { t } = useI18n();
 useSeoMeta({
-    title: () => t('common.transportationSeoTitle'),
-    description: () => t('common.transportationSeoDescription'),
-    keywords: () => t('transportationSeoKeywords'),
+    title: () => t('seo.transportation.title'),
+    description: () => t('seo.transportation.description'),
+    keywords: () => t('seo.transportation.keywords'),
 });
+
 
 
 </script>

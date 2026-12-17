@@ -22,16 +22,17 @@ export default {
                 'Authorization-member': this.auth() || '',
             },
             onResponseError({ response }: { response: any }) {  // 加上型別
-                console.error(response)
 
                 // 401：token 過期或無效，清除本機憑證並導回登入頁
                 if (response.status === 401) {
                     localStorage.removeItem('Authorization-member')
                     if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
-                        window.location.href = '/login'
+                        // 回呼在 setup 之外執行,不能用 useLocalePath,改由網址判斷語系前綴
+                        window.location.href = /^\/en(\/|$)/.test(window.location.pathname) ? '/en/login' : '/login'
                     }
                 } else {
-                    ElMessage.error(response._data.msg)
+                    // 後端錯誤格式為 { code, msg, data }, 同時相容 message
+                    ElNotification.error({ title: 'Error', message: response._data?.msg ?? response._data?.message ?? '', duration: 3000 })
                 }
 
             },

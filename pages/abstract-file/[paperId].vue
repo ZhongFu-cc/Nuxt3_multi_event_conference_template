@@ -55,6 +55,8 @@
     </main>
 </template>
 <script setup lang="ts">
+definePageMeta({ middleware: 'require-auth' });
+
 import Banner from '@/components/layout/Banner.vue';
 import { genFileId, type UploadInstance, type UploadProps, type UploadRawFile, type UploadUserFile } from 'element-plus';
 import { hashFile, slideCheck, slideTestUpload, slideUpdateUpload, slideUpload } from '@/utils/sha256';

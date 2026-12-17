@@ -82,6 +82,8 @@
 </template>
 
 <script lang="ts" setup>
+definePageMeta({ middleware: 'require-auth' });
+
 import Banner from '@/components/layout/Banner.vue';
 import Title from '@/components/layout/Title.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
@@ -90,16 +92,16 @@ import { handleFileExceed, handleFileRemove, handleFileUpload, type UploadOption
 import { formRulesEN } from '@/utils/formRules';
 
 const { t } = useI18n();
+useSeoMeta({
+    title: () => t('seo.abstractSubmission.title'),
+    description: () => t('seo.abstractSubmission.description'),
+    keywords: () => t('seo.abstractSubmission.keywords'),
+});
 const { isLogin, checkLoginState, memberInfo } = useAuth();
 
 const localPath = useLocalePath()
 
 
-useSeoMeta({
-    title: 'Abstract Submission - TSESS2026',
-    description: 'Welcome to the abstract submission page for the TSESS',
-    keywords: 'Abstract Submission,TSESS,TSESS 2026,2026 TSESS'
-})
 
 interface AbstractInterface {
     memberId?: number;
@@ -240,7 +242,7 @@ onMounted(() => {
     init();
     checkLoginState();
     if (!isLogin.value) {
-        router.push(localPath('login'));
+        router.push(localPath('/login'));
         ElNotification.warning({
             title: 'Warning',
             message: t('common.pleaseLogInFirst'),

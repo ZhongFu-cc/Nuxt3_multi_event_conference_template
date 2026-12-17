@@ -182,6 +182,8 @@
     </main>
 </template>
 <script lang="ts" setup>
+definePageMeta({ middleware: 'require-auth' });
+
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
 import Title from '@/components/layout/Title.vue';
 import Banner from '@/components/layout/Banner.vue';

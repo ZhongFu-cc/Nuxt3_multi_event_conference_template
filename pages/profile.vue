@@ -152,6 +152,8 @@
 </template>
 
 <script lang="ts" setup>
+definePageMeta({ middleware: 'require-auth' });
+
 import type { FormInstance, FormRules } from 'element-plus';
 
 import Banner from '@/components/layout/Banner.vue';

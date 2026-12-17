@@ -55,11 +55,13 @@ import GoldLogo from '../assets/img/sponsors/level-svg/gold.png'
 import SilverLogo from '../assets/img/sponsors/level-svg/silver.png'
 import BronzeLogo from '../assets/img/sponsors/level-svg/bronze.png'
 
+const { t } = useI18n();
 useSeoMeta({
-    title: 'List of Sponsors - TSESS 2026',
-    description: 'Explore the list of sponsors for TSESS 2026. This page is currently under construction, but stay tuned for updates showcasing the esteemed sponsors who support and contribute to the success of the conference.',
-    keywords: 'List Of Sponsors, Sponsors, TSESS 2026'
-})
+    title: () => t('seo.sponsorList.title'),
+    description: () => t('seo.sponsorList.description'),
+    keywords: () => t('seo.sponsorList.keywords'),
+});
+
 
 const cols = ref(4)
 const screenWidth = ref(0)

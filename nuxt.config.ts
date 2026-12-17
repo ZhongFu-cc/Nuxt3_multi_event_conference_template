@@ -112,12 +112,25 @@ export default defineNuxtConfig({
     }
   },
 
+  // 舊註冊頁網址轉到新路徑
+  routeRules: {
+    '/seminar-registration': { redirect: '/sign-up' },
+    '/en/seminar-registration': { redirect: '/en/sign-up' },
+    '/registration-now': { redirect: '/sign-up' },
+    '/en/registration-now': { redirect: '/en/sign-up' },
+    // 綠界付款後返回網址 (後端 client-back-url 仍為 /member)
+    '/member': { redirect: '/payment-success' },
+    '/en/member': { redirect: '/en/payment-success' },
+    '/abstract': { redirect: '/abstract-list' },
+    '/en/abstract': { redirect: '/en/abstract-list' },
+  },
+
   i18n: {
     lazy: true,
     langDir: 'i18n/locales',
     locales: [
-      { code: 'zh-TW', language: 'zh-TW', files: ['zh-TW/common.json', 'zh-TW/submission.json'] },
-      { code: 'en', language: 'en-US', files: ['en/common.json', 'en/submission.json'] }
+      { code: 'zh-TW', language: 'zh-TW', file: 'zh-TW.json' },
+      { code: 'en', language: 'en-US', file: 'en.json' }
     ],
     defaultLocale: 'zh-TW',
     vueI18n: './i18n.config.ts'
