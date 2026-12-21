@@ -4,6 +4,7 @@
             <Banner />
             <div class="title-section">
                 <h1 class="title">{{ $t('common.memberCenter') }}</h1>
+                <ReviewStatusAlert :status="reviewStatus" />
             </div>
 
             <div class="select-section">
@@ -26,6 +27,8 @@
 definePageMeta({ middleware: 'require-auth' });
 
 import Banner from '@/components/layout/Banner.vue';
+import ReviewStatusAlert from '@/components/member/ReviewStatusAlert.vue';
+import type { ReviewStatus } from '@/composables/useMemberReview';
 import profileIcon from '@/assets/img/user-edit.svg';
 import registrationIcon from '@/assets/img/Online registration-01.svg';
 import submissionIcon from '@/assets/img/Online submission-01.svg';
@@ -43,6 +46,8 @@ const menuItems = [
 ];
 
 const isReady = ref(false);
+// 審核狀態以 /member/owner 為準 (審核後即時更新, 不需重新登入)
+const reviewStatus = ref<ReviewStatus | null>(null);
 
 // 驗證登入狀態,失敗則清除 token 並導向登入頁
 const checkAuth = async () => {
@@ -52,6 +57,7 @@ const checkAuth = async () => {
         router.push(localePath('/login'));
         return;
     }
+    reviewStatus.value = res.data?.reviewStatus ?? null;
     isReady.value = true;
 };
 

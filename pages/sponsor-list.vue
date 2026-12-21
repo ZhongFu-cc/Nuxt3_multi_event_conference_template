@@ -5,39 +5,23 @@
             <Breadcrumbs firstRoute="About" secoundRoute="List of Sponsors"></Breadcrumbs>
             <Title title="List of Sponsors"></Title>
 
-            <div class="content">
-                <div class="level-box" v-if="diamondSponsors">
-                    <div class="level-svg-box">
-                        <img :src="diamondSponsors.imgSrc" alt="level">
-                    </div>
-                    <div v-for="sponsorLogoList in diamondSponsors.sponsorLogos" class="diamond-sponsor-logo-box">
-                        <div v-for="logo in sponsorLogoList" class="sponsor-logo-item">
-                            <img :src="logo" alt="logo">
-                        </div>
-                        <div v-for="sponsorLogoList in diamondSponsors.sponsorLogos" class="diamond-sponsor-logo-box">
-                            <!-- <div v-for="logo in sponsorLogoList" class="sponsor2-logo-item">
-                                <img src="../assets/img/sponsors/diamond2/1_Sankyo.png" alt="logo">
-                                <img src="../assets/img/sponsors/diamond2/2_AZ.png" alt="logo">
-                            </div> -->
-                        </div>
-                    </div>
-                    <el-divider></el-divider>
-                </div>
+            <div class="content" v-loading="isLoading">
+                <p v-if="!isLoading && tierGroups.length === 0" class="empty">{{ t('common.noSponsors') }}</p>
 
-
-
-                <div v-if="sponsorsList && sponsorsList.length > 0" v-for="(sponsor, index) in sponsorsList"
-                    class="level-box">
-                    <div class="level-svg-box">
-                        <img v-if="sponsor.imgSrc && sponsor.sponsorLogos.length > 0" :src="sponsor.imgSrc" alt="level">
+                <!-- 後端 GET /sponsor 已依等級分組 (鑽石 > 白金 > 金 > 銀 > 銅 > 無級別), 沒有贊助商的等級不回傳 -->
+                <div v-for="(group, index) in tierGroups" :key="group.tier" class="level-box"
+                    :class="`tier-${group.tier}`">
+                    <div v-if="tierBadges[group.tier]" class="level-svg-box">
+                        <img :src="tierBadges[group.tier]" :alt="group.tierLabel">
                     </div>
-                    <div v-for="(sponsorLogoList, index) in sponsor.sponsorLogos" class="sponsor-logo-box">
-                        <div v-for="logo in sponsorLogoList" class="sponsor-logo-item"
-                            :class="sponsor.level === 'None Level Sponsor' ? 'none-level-sponsor-logo-item' : ''">
-                            <img :src="logo" alt="logo">
+                    <div class="sponsor-logo-box">
+                        <div v-for="sponsor in group.sponsorList" :key="sponsor.sponsorId" class="sponsor-logo-item">
+                            <img v-if="sponsor.logoUrl" :src="envMinio + sponsor.logoUrl" :alt="sponsor.name"
+                                :title="sponsor.name" :style="{ width: `${sponsor.scale || 100}%` }">
+                            <span v-else class="sponsor-name">{{ sponsor.name }}</span>
                         </div>
                     </div>
-                    <el-divider v-if="index < sponsorsList.length - 1 && sponsor.sponsorLogos.length > 0"></el-divider>
+                    <el-divider v-if="index < tierGroups.length - 1"></el-divider>
                 </div>
             </div>
         </main>
@@ -62,111 +46,66 @@ useSeoMeta({
     keywords: () => t('seo.sponsorList.keywords'),
 });
 
+const envMinio = useRuntimeConfig().public.minio
 
-const cols = ref(4)
-const screenWidth = ref(0)
+type SponsorTier = 'diamond' | 'platinum' | 'gold' | 'silver' | 'bronze' | 'none'
 
-const diamondSponsors = ref<any>({})
-const sponsorsList = ref<any[]>([])
+interface Sponsor {
+    sponsorId: string,
+    name: string,
+    logoUrl: string | null,
+    // Logo 縮放比例 1-100
+    scale: number | null,
+    sort: number | null,
+}
 
-// 判斷當前螢幕寬度需要的欄數
-const updateCols = () => {
-    screenWidth.value = window.innerWidth
-    if (screenWidth.value <= 425) {
-        cols.value = 1
-    } else if (screenWidth.value <= 810) {
-        cols.value = 2
-    } else if (screenWidth.value <= 1024) {
-        cols.value = 3
-    } else {
-        cols.value = 4
+interface SponsorTierGroup {
+    tier: SponsorTier,
+    tierLabel: string,
+    sponsorList: Sponsor[],
+}
+
+// 無級別不顯示等級圖示
+const tierBadges: Record<SponsorTier, string> = {
+    diamond: DiamondLogo,
+    platinum: PlatinumLogo,
+    gold: GoldLogo,
+    silver: SilverLogo,
+    bronze: BronzeLogo,
+    none: '',
+}
+
+const isLoading = ref(true)
+const tierGroups = ref<SponsorTierGroup[]>([])
+
+const getSponsorList = async () => {
+    isLoading.value = true
+    try {
+        const res: any = await CSRrequest.get('/sponsor')
+        tierGroups.value = res.code === 200 ? res.data : []
+    } catch {
+        tierGroups.value = []
+    } finally {
+        isLoading.value = false
     }
 }
 
-// 讀取 modules 並依據檔案名稱自然排序（自然數字排序 1, 2, 10 等）
-const getSortedModules = (modules: Record<string, any>) => {
-    const sortedKeys = Object.keys(modules).sort((a, b) =>
-        a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
-    )
-    return sortedKeys.map(key => modules[key])
-}
-
-const generateSponsorlogoList = () => {
-    updateCols()
-
-    // 各等級圖片動態匯入
-    const diamondModules = import.meta.glob('@/assets/img/sponsors/diamond/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-    const platinumModules = import.meta.glob('@/assets/img/sponsors/platinum/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-    const goldModules = import.meta.glob('@/assets/img/sponsors/gold/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-    const silverModules = import.meta.glob('@/assets/img/sponsors/silver/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-    const bronzeModules = import.meta.glob('@/assets/img/sponsors/bronze/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-    const noneLevelModules = import.meta.glob('@/assets/img/sponsors/none-level/*.{png,jpg,jpeg,svg}', { eager: true, query: '?url', import: 'default' })
-
-    // 將陣列依照 column 數拆分為二維陣列
-    const chunkArray = (array: string[], size: number) => {
-        const chunked: string[][] = []
-        for (let i = 0; i < array.length; i += size) {
-            chunked.push(array.slice(i, i + size))
-        }
-        return chunked
-    }
-
-    // 處理 Diamond
-    const diamondImages = getSortedModules(diamondModules)
-    diamondSponsors.value = {
-        level: 'Diamond Sponsor',
-        imgSrc: DiamondLogo,
-        sponsorLogos: chunkArray(diamondImages, cols.value)
-    }
-
-    // 處理其他等級（None level 固定每列 7 個）
-    sponsorsList.value = [
-        {
-            level: 'Platinum Sponsor',
-            imgSrc: PlatinumLogo,
-            sponsorLogos: chunkArray(getSortedModules(platinumModules), cols.value)
-        },
-        {
-            level: 'Gold Sponsor',
-            imgSrc: GoldLogo,
-            sponsorLogos: chunkArray(getSortedModules(goldModules), cols.value)
-        },
-        {
-            level: 'Silver Sponsor',
-            imgSrc: SilverLogo,
-            sponsorLogos: chunkArray(getSortedModules(silverModules), cols.value)
-        },
-        {
-            level: 'Bronze Sponsor',
-            imgSrc: BronzeLogo,
-            sponsorLogos: chunkArray(getSortedModules(bronzeModules), cols.value)
-        },
-        {
-            level: 'None Level Sponsor',
-            imgSrc: '',
-            sponsorLogos: chunkArray(getSortedModules(noneLevelModules), 7)
-        }
-    ]
-}
-
-onMounted(() => {
-    generateSponsorlogoList()
-    window.addEventListener('resize', generateSponsorlogoList)
-})
-
-onUnmounted(() => {
-    window.removeEventListener('resize', generateSponsorlogoList)
-})
+onMounted(getSponsorList)
 </script>
 <style lang="scss" scoped>
 .common-section {
     font-family: $common-section-font-family;
 
-
     .content {
+        min-height: 12rem;
         margin: 1rem auto;
         text-align: center;
         width: 90%;
+
+        .empty {
+            margin: 3rem 0;
+            color: #8a9496;
+        }
 
         .level-box {
             display: flex;
@@ -197,138 +136,63 @@ onUnmounted(() => {
                 gap: 2rem;
                 flex-wrap: wrap;
                 margin-top: 1rem;
-
-                .sponsor-logo-item {
-                    width: calc(100% / 4 - 2rem);
-                    aspect-ratio: 600 / 400;
-                    display: flex;
-                    justify-content: center;
-                    align-items: center;
-
-                    img {
-                        max-width: 100%;
-                        max-height: 100%;
-                        width: auto;
-                        height: auto;
-                        object-fit: contain;
-
-                    }
-
-                    @media screen and (max-width:1024px) {
-                        width: calc(100% / 3 - 2rem);
-                    }
-
-                    @media screen and (max-width:810px) {
-                        width: calc(100% / 2 - 2rem);
-                    }
-
-                    @media screen and (max-width:425px) {
-                        width: calc(100% - 2rem);
-                    }
-                }
-
-                .none-level-sponsor-logo-item {
-                    // margin-top: 7rem;
-                    width: calc(100% / 8 - 1rem) !important;
-
-                    @media screen and (max-width: 1024px) {
-                        width: calc(100% / 8 - 1rem) !important;
-                    }
-
-                    @media screen and (max-width: 810px) {
-                        width: calc(100% / 5 - 1rem) !important;
-                    }
-
-                    @media screen and (max-width: 425px) {
-                        width: calc(100% / 3 - 1rem) !important;
-                    }
-                }
-
-
             }
 
-            .diamond-sponsor-logo-box {
-                width: 100%;
+            // 一般等級: 每列 4 / 3 / 2 / 1 個
+            .sponsor-logo-item {
+                width: calc(100% / 4 - 2rem);
+                aspect-ratio: 600 / 400;
                 display: flex;
                 justify-content: center;
                 align-items: center;
-                gap: 2rem;
-                flex-wrap: wrap;
-                margin-top: 1rem;
 
+                img {
+                    max-width: 100%;
+                    max-height: 100%;
+                    height: auto;
+                    object-fit: contain;
+                }
 
+                .sponsor-name {
+                    font-weight: 600;
+                    color: #363838;
+                }
 
-                .sponsor-logo-item {
+                @media screen and (max-width: 1024px) {
+                    width: calc(100% / 3 - 2rem);
+                }
+
+                @media screen and (max-width: 810px) {
+                    width: calc(100% / 2 - 2rem);
+                }
+
+                @media screen and (max-width: 425px) {
+                    width: calc(100% - 2rem);
+                }
+            }
+
+            // 鑽石級: 每列 3 個, Logo 較大
+            &.tier-diamond .sponsor-logo-item {
+                width: calc(100% / 3 - 2rem);
+
+                @media screen and (max-width: 1024px) {
+                    width: 100%;
+                }
+            }
+
+            // 無級別: Logo 較小, 每列 8 / 5 / 3 個
+            &.tier-none .sponsor-logo-item {
+                width: calc(100% / 8 - 1rem);
+
+                @media screen and (max-width: 810px) {
+                    width: calc(100% / 5 - 1rem);
+                }
+
+                @media screen and (max-width: 425px) {
                     width: calc(100% / 3 - 1rem);
-                    height: auto;
-
-
-
-                    img {
-                        width: 90%;
-                        height: auto;
-                        max-width: 100%;
-                        max-height: 100%;
-                        object-fit: cover;
-
-                    }
-
-                    @media screen and (max-width:1024px) {
-                        width: 100%;
-                    }
-
-                    @media screen and (max-width: 425px) {
-                        width: 100%;
-
-                    }
-
-
                 }
-
-
-
-
-                .sponsor2-logo-item {
-                    width: calc(100% / 1.5 - 1rem);
-                    height: auto;
-                    display: none;
-
-                    img {
-                        width: 90%;
-                        height: auto;
-                        max-width: 100%;
-                        max-height: 100%;
-                        object-fit: cover;
-
-                    }
-
-                    // @media screen and (max-width: 1024px) {
-                    //     display: flex;
-                    //     justify-content: center;
-                    //     width: calc(100% / 2 - 2rem);
-
-                    // }
-
-                    // @media screen and (max-width: 810px) {
-                    //     display: flex;
-                    //     justify-content: center;
-                    //     width: calc(100% / 2 - 1rem);
-
-                    // }
-
-                    @media screen and (max-width: 425px) {
-                        display: block;
-                        width: calc(100% - 1rem);
-
-                    }
-
-
-                }
-
-
             }
         }
-
     }
 }
 

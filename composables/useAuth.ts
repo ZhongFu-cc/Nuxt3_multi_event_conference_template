@@ -36,5 +36,13 @@ export const useAuth = () => {
         useRouter().push(localePath('/'))
     }
 
-    return { isLogin, checkLoginState, logout, memberInfo }
+    // 註冊 / 登入 / 往年會員開通成功後, 後端回傳 SaTokenInfo, 統一在這裡存 token
+    const applyLoginToken = (data: { isLogin?: boolean, tokenName: string, tokenValue: string }) => {
+        if (!data?.isLogin) return false
+        localStorage.setItem(data.tokenName, `Bearer ${data.tokenValue}`)
+        checkLoginState()
+        return true
+    }
+
+    return { isLogin, checkLoginState, logout, memberInfo, applyLoginToken }
 }

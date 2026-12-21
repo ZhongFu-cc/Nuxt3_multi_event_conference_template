@@ -4,6 +4,7 @@
         <ClientOnly>
             <section class="hero-section">
                 <Title :title="$t('common.profile')"></Title>
+                <ReviewStatusAlert :status="memberInfo.reviewStatus" />
             </section>
 
 
@@ -116,7 +117,20 @@
                             </el-form-item>
 
                             <el-form-item :label="$t('common.taxId')" prop="taxId">
-                                <el-input v-model="formData.taxId" :placeholder="$t('common.taxId')" />
+                                <el-input v-model="formData.taxId" :placeholder="$t('common.taxIdPlaceholder')"
+                                    maxlength="8" />
+                            </el-form-item>
+                        </div>
+
+                        <div class="form-grid two-columns">
+                            <el-form-item :label="$t('common.organizationNumber')" prop="organizationNumber">
+                                <el-input v-model="formData.organizationNumber"
+                                    :placeholder="$t('common.organizationNumber')" />
+                            </el-form-item>
+
+                            <el-form-item :label="$t('common.professionalNumber')" prop="professionalNumber">
+                                <el-input v-model="formData.professionalNumber"
+                                    :placeholder="$t('common.professionalNumber')" />
                             </el-form-item>
                         </div>
 
@@ -133,11 +147,6 @@
                             <el-input v-model="formData.foodTaboo" type="textarea" :rows="4"
                                 :placeholder="$t('common.foodTaboo')" />
                         </el-form-item>
-
-                        <!-- <el-form-item :label="$t('common.organizationNumber')" prop="organizationNumber">
-                            <el-input v-model="formData.organizationNumber" :placeholder="$t('common.organizationNumber')" />
-                        </el-form-item> -->
-
 
                         <div class="form-actions">
                             <el-button type="primary" :loading="isSaving" @click="submitForm(profileFormRef)">
@@ -160,6 +169,7 @@ import Banner from '@/components/layout/Banner.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
 import countriesJson from '@/assets/data/countries.json';
 import Title from '@/components/layout/Title.vue';
+import ReviewStatusAlert from '@/components/member/ReviewStatusAlert.vue';
 
 interface ProfileFormData {
     memberId: string;
@@ -179,6 +189,7 @@ interface ProfileFormData {
     food: string;
     foodTaboo: string;
     organizationNumber: string;
+    professionalNumber: string;
 }
 
 const { t, setLocale, locale } = useI18n();
@@ -212,6 +223,7 @@ const formData = reactive<ProfileFormData>({
     food: '',
     foodTaboo: '',
     organizationNumber: '',
+    professionalNumber: '',
 });
 
 const foodOptions = computed(() => [
@@ -262,6 +274,7 @@ const fillForm = (data: Record<string, any>) => {
     formData.food = data.food || '';
     formData.foodTaboo = data.foodTaboo || '';
     formData.organizationNumber = data.organizationNumber || '';
+    formData.professionalNumber = data.professionalNumber || '';
 
     initialSnapshot.value = JSON.stringify({ ...formData });
 };
@@ -330,6 +343,7 @@ const formRules = computed<FormRules>(() => ({
     ],
     country: [{ required: true, message: t('common.countryValidate'), trigger: 'change' }],
     remitAccountLast5: [{ required: false, validator: validateRemitAccount, trigger: 'blur' }],
+    taxId: [{ pattern: TAX_ID_PATTERN, message: t('common.taxIdValidate'), trigger: 'blur' }],
     countryCode: [{ required: true, message: t('common.countryCodeValidate'), trigger: 'blur' }],
     phoneNum: [{ required: true, message: t('common.phoneNumValidate'), trigger: 'blur' }],
     affiliation: [{ required: true, message: t('common.affiliationValidate'), trigger: 'blur' }],
@@ -393,7 +407,9 @@ const submitForm = async (formEl: FormInstance | undefined) => {
             phone: `${formData.countryCode}-${formData.phoneNum}`,
             countryCode: formData.countryCode,
             receipt: formData.receipt || null,
-            taxId: formData.taxId || null,
+            taxId: formData.taxId.trim(),
+            organizationNumber: formData.organizationNumber.trim() || null,
+            professionalNumber: formData.professionalNumber.trim() || null,
             food: formData.food,
             foodTaboo: formData.foodTaboo || '',
         };

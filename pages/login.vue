@@ -138,21 +138,30 @@ const login = async (formEl: FormInstance | undefined) => {
             let res = await CSRrequest.post(url, {
                 body: loginInfo
             })
-            if (res.code === 500) {
+            if (res.code !== 200) {
+                // 驗證碼只能使用一次, 失敗後重新取得
+                loginInfo.verificationCode = '';
+                getCaptcha();
+                // 比對到往年報名者: 後端已寄出設定密碼信, 請使用者到信箱點連結開通
+                if (res.code === 409 && res.data?.status === 'LEGACY_MEMBER_FOUND') {
+                    ElMessageBox.alert(
+                        t('common.legacyMemberFoundMessage', { email: res.data.maskedEmail }),
+                        t('common.legacyMemberFoundTitle'),
+                        { type: 'info', confirmButtonText: t('common.confirm') },
+                    ).catch(() => { });
+                    return;
+                }
                 ElNotification.error({
                     title: 'Failed',
                     message: res.msg,
                     type: 'error',
                     duration: 3000,
                 });
-                getCaptcha();
                 return;
             }
-            if (res.data.isLogin) {
+            if (useAuth().applyLoginToken(res.data)) {
                 await nextTick();
-                localStorage.setItem(res.data.tokenName, 'Bearer ' + res.data.tokenValue);
                 formEl.resetFields();
-                useAuth().checkLoginState();
                 // 只接受站內路徑, 避免被導向外部網站
                 const redirect = String(route.query.redirect ?? '')
                 router.push(redirect.startsWith('/') && !redirect.startsWith('//') ? redirect : localePath('/member-center'))

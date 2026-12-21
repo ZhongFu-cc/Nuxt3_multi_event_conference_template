@@ -16,6 +16,8 @@
                     </p>
                 </div>
 
+                <ReviewStatusAlert :status="reviewStatus" />
+
                 <p v-if="!isLoading && eventTree.length === 0" class="empty">{{ t('common.noEvents') }}</p>
 
                 <div class="event-list">
@@ -31,7 +33,8 @@
             <!-- 送出列 -->
             <div v-if="eventTree.length" class="submit-bar">
                 <span class="selected-count">{{ t('common.selectedEvents', { count: selectedIds.length }) }}</span>
-                <el-button class="submit-btn" type="primary" :disabled="selectedIds.length === 0" :loading="isSubmitting"
+                <el-button class="submit-btn" type="primary" :disabled="selectedIds.length === 0 || reviewPending"
+                    :loading="isSubmitting"
                     @click="openConfirm">{{ t('common.confirmRegistration') }}</el-button>
             </div>
 
@@ -84,6 +87,8 @@ definePageMeta({ middleware: 'require-auth' });
 import { h, type PropType } from 'vue'
 import Banner from '@/components/layout/Banner.vue';
 import Breadcrumbs from '@/components/layout/Breadcrumbs.vue';
+import ReviewStatusAlert from '@/components/member/ReviewStatusAlert.vue';
+import type { ReviewStatus } from '@/composables/useMemberReview';
 import PriceBreakdown, { type EventOrderResult } from '@/components/event/PriceBreakdown.vue';
 
 const { t } = useI18n()
@@ -116,6 +121,9 @@ const events = ref<EventItem[]>([])
 // 已報名的活動 eventId -> 是否已付款
 const registeredMap = ref<Record<string, boolean>>({})
 const selectedIds = ref<string[]>([])
+// 身分待審核的會員不可報名 (後端試算與建立訂單都會回 500), 前端先停用勾選與送出
+const reviewStatus = ref<ReviewStatus | null>(null)
+const reviewPending = computed(() => reviewStatus.value === 'pending')
 
 /**-------------------------------資料載入----------------------------- */
 
@@ -140,6 +148,7 @@ const loadData = async () => {
         return
     }
 
+    reviewStatus.value = memberRes.data.reviewStatus ?? null
     registeredMap.value = Object.fromEntries(
         (memberRes.data.eventStatusList ?? []).map((status: any) => [String(status.eventId), Number(status.isPaid) === 1]))
     events.value = eventRes.code === 200 ? eventRes.data : []
@@ -175,7 +184,7 @@ const getStatus = (event: EventItem): { type: StatusType, label: string } => {
     return { type: 'outOfPeriod', label: t('common.eventOutOfPeriod') }
 }
 
-const isSelectable = (event?: EventItem) => !!event && getStatus(event).type === 'available'
+const isSelectable = (event?: EventItem) => !!event && !reviewPending.value && getStatus(event).type === 'available'
 
 const toggleSelect = (event: EventItem) => {
     if (!isSelectable(event)) return
@@ -206,7 +215,7 @@ const EventCard = defineComponent({
         return () => {
             const event = props.event
             const status = getStatus(event)
-            const selectable = status.type === 'available'
+            const selectable = isSelectable(event)
             const checked = selectedIds.value.includes(event.eventId)
             const capacityText = Number(event.capacity) === 0
                 ? t('common.unlimited')

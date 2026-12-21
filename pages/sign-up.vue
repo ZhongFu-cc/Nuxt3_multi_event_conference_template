@@ -120,8 +120,16 @@
                                         :prefix-icon="Tickets"></el-input>
                                 </el-form-item>
                                 <el-form-item :label="t('common.taxId')" prop="taxId">
-                                    <el-input v-model="formData.taxId" :placeholder="t('common.taxId')"
-                                        :prefix-icon="Document"></el-input>
+                                    <el-input v-model="formData.taxId" :placeholder="t('common.taxIdPlaceholder')"
+                                        maxlength="8" :prefix-icon="Document"></el-input>
+                                </el-form-item>
+                                <el-form-item :label="t('common.organizationNumber')" prop="organizationNumber">
+                                    <el-input v-model="formData.organizationNumber"
+                                        :placeholder="t('common.organizationNumber')" :prefix-icon="Postcard"></el-input>
+                                </el-form-item>
+                                <el-form-item :label="t('common.professionalNumber')" prop="professionalNumber">
+                                    <el-input v-model="formData.professionalNumber"
+                                        :placeholder="t('common.professionalNumber')" :prefix-icon="Postcard"></el-input>
                                 </el-form-item>
                             </div>
                         </section>
@@ -378,6 +386,8 @@ interface formData {
     memberTypeId?: string,
     receipt: string,
     taxId: string,
+    organizationNumber: string,
+    professionalNumber: string,
     food: string,
     foodTaboo: string,
     categoryExtra: string,
@@ -406,6 +416,8 @@ const formData = reactive<formData>({
     phoneNum: '',
     receipt: '',
     taxId: '',
+    organizationNumber: '',
+    professionalNumber: '',
     memberTypeId: undefined,
     food: '葷',
     foodTaboo: '',
@@ -483,6 +495,7 @@ const formRules = computed<FormRules>(() => ({
     phoneNum: [{ required: true, message: t('common.phoneNumValidate'), trigger: 'blur' }],
     memberTypeId: [{ required: true, message: t('common.categoryValidate'), trigger: 'change' }],
     remitAccountLast5: [{ required: false, validator: validateRemitAccount, trigger: 'blur' }],
+    taxId: [{ pattern: TAX_ID_PATTERN, message: t('common.taxIdValidate'), trigger: 'blur' }],
     verificationCode: [{ required: true, message: t('common.captcha'), trigger: 'blur' }],
 }))
 
@@ -516,6 +529,9 @@ const submit = async (formEl: FormInstance | undefined) => {
         jobTitle: formData.jobTitle,
         phone: formData.phone,
         receipt: formData.receipt,
+        taxId: formData.taxId.trim(),
+        organizationNumber: formData.organizationNumber.trim(),
+        professionalNumber: formData.professionalNumber.trim(),
         food: formData.food,
         foodTaboo: formData.foodTaboo,
         verificationKey: formData.verificationKey,
@@ -535,16 +551,9 @@ const submit = async (formEl: FormInstance | undefined) => {
         return;
     }
 
-    if (res.data?.isLogin) {
-        localStorage.setItem(res.data.tokenName, `Bearer ${res.data.tokenValue}`);
-        ElNotification.success({
-            title: 'Success',
-            message: t('common.registrationSuccess'),
-            type: 'success',
-            duration: 3000,
-        });
-
-        useAuth().checkLoginState();
+    // 成功直接回傳登入 token; 所選身分需審核時會員為 pending, 提示後仍導向會員中心
+    if (useAuth().applyLoginToken(res.data)) {
+        await notifyReviewStatusAfterSignUp();
         router.push(localePath('/member-center'));
     }
 
