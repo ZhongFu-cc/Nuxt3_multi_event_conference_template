@@ -1,7 +1,7 @@
 <template>
     <main class="common-section">
         <Banner />
-        <Breadcrumbs :first-route="t('common.memberCenter')" :secound-route="t('common.eventRegistration')" />
+        <Breadcrumbs :first-route="t('common.memberCenter')" first-to="/member-center" :secound-route="t('common.eventRegistration')" />
 
         <ClientOnly>
             <section class="event-section" v-loading="isLoading">

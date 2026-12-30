@@ -1,7 +1,7 @@
 <template>
     <main class="common-section">
         <Banner />
-        <Breadcrumbs :firstRoute="$t('common.member')" :secoundRoute="$t('common.abstract')" />
+        <Breadcrumbs :firstRoute="$t('common.memberCenter')" first-to="/member-center" :secoundRoute="$t('common.abstract')" />
         <Title :title="$t('common.abstract')" />
 
         <div class="paper-section">
