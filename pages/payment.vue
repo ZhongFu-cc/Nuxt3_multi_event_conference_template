@@ -1,7 +1,7 @@
 <template>
     <main class="common-section">
         <Banner />
-        <Breadcrumbs :first-route="t('common.memberCenter')" :secound-route="t('common.payment')" />
+        <Breadcrumbs :first-route="t('common.memberCenter')" first-to="/member-center" :secound-route="t('common.payment')" />
 
         <ClientOnly>
             <section class="order-section" v-loading="isLoading">
@@ -53,6 +53,11 @@
                     <p v-if="order.remark" class="order-remark">{{ t('common.orderRemark') }}：{{ order.remark }}</p>
 
                     <footer class="order-action">
+                        <el-button v-if="isDeletable(order)" class="delete-btn" type="danger" plain
+                            :loading="deletingId === order.ordersId" :disabled="deletingId !== null"
+                            @click="deleteOrder(order)">
+                            {{ t('common.deleteOrder') }}
+                        </el-button>
                         <el-button v-if="isPayable(order)" class="pay-btn" type="primary"
                             :disabled="isPayDisabled(order)" @click="getOrders(order.ordersId, !isPayDisabled(order))">
                             {{ t('common.payNow') }}
@@ -87,6 +92,7 @@ import { useSetting } from '@/composables/useSetting';
 // ==========================================
 const { t } = useI18n();
 const { setting } = useSetting();
+const { fetchMyGroups } = useRegistrationGroup();
 const router = useRouter();
 const localePath = useLocalePath();
 
@@ -98,6 +104,10 @@ const memberInfo = ref<any>({});
 const orderList = ref<OrdersVO[]>([]);
 const form = ref<any>()
 const isLoading = ref(true);
+// 團體訂單的 ordersId; null 代表尚未載入
+const groupOrderIds = ref<Set<string> | null>(null);
+// 刪除中的訂單
+const deletingId = ref<string | null>(null);
 
 // Payment Modal States
 const isOverDeadline = ref(false);
@@ -158,6 +168,46 @@ const getOrderListForOwner = async () => {
     }
 };
 
+// 訂單本身沒有團體標記, 由我的團體 (負責人可見 ordersId) 比對
+const getGroupOrderIds = async () => {
+    const groups = await fetchMyGroups();
+    groupOrderIds.value = new Set((groups ?? []).flatMap((group) => group.ordersId ? [group.ordersId] : []));
+};
+
+// 後端會一併取消報名並歸還優惠碼額度, 之後可重新報名
+const deleteOrder = async (order: OrdersVO) => {
+    try {
+        await ElMessageBox.confirm(
+            t('common.deleteOrderConfirm', { no: shortOrderNo(order.ordersId) }),
+            t('common.deleteOrder'),
+            {
+                confirmButtonText: t('common.delete'),
+                cancelButtonText: t('common.cancel'),
+                type: 'warning',
+            });
+    } catch {
+        return;
+    }
+
+    deletingId.value = order.ordersId;
+    try {
+        const res = await CSRrequest.delete(`/orders/owner/${order.ordersId}`);
+        if (res.code === 200) {
+            ElNotification.success(t('common.deletedSuccessfully'));
+        } else {
+            ElNotification.error({ title: t('common.deletedFailed'), message: res.msg });
+        }
+    } catch {
+        // HTTP 錯誤由 CSRrequest 處理
+    }
+    // 失敗時也重新載入, 訂單可能剛完成付款
+    try {
+        await getOrderListForOwner();
+    } finally {
+        deletingId.value = null;
+    }
+};
+
 const getOrders = async (ordersId: string, isPayable: boolean) => {
     if (isOverDeadline.value || !isPayable) {
         return;
@@ -191,6 +241,10 @@ const getItemNames = (order: OrdersVO) => (order.itemsSummary ?? '').split('#').
 
 const isPayable = (order: OrdersVO) => order.status === 'unpaid' || order.status === 'payment-failed';
 
+// 團體訂單涵蓋其他成員, 需由負責人在團體頁解除鎖定, 不可直接刪除
+const isDeletable = (order: OrdersVO) =>
+    isPayable(order) && groupOrderIds.value !== null && !groupOrderIds.value.has(order.ordersId);
+
 const isPayDisabled = (order: OrdersVO) => {
     return (memberInfo.value.groupRole === 'slave' && order.itemsSummary === 'Group Registration Fee') || isOverDeadline.value;
 };
@@ -207,6 +261,7 @@ const formatMoney = (value: number) => `NT$ ${Number(value ?? 0).toLocaleString(
 // ==========================================
 onMounted(() => {
     getOrderListForOwner();
+    getGroupOrderIds();
     getMemberInfo();
 });
 </script>
@@ -381,12 +436,21 @@ $muted-color: #8a9496;
         }
 
         @media screen and (max-width: 640px) {
-            justify-content: stretch;
+            flex-direction: column-reverse;
+            gap: 0.75rem;
 
-            .pay-btn {
+            .pay-btn,
+            .delete-btn {
                 width: 100%;
+                margin-left: 0;
             }
         }
+    }
+
+    .delete-btn {
+        height: 44px;
+        border-radius: 12px;
+        font-weight: 700;
     }
 
     .pay-btn,

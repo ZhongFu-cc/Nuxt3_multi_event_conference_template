@@ -52,6 +52,12 @@
                     <el-form v-else ref="profileFormRef" :model="formData" :rules="formRules" label-position="top"
                         class="profile-form">
 
+                        <!-- 會員類型由主辦單位管理, 僅供檢視 -->
+                        <div class="form-grid one-columns readonly-grid">
+                            <el-form-item :label="$t('common.memberType')">
+                                <el-input :model-value="memberTypeLabel" disabled />
+                            </el-form-item>
+                        </div>
 
                         <div class="form-grid two-columns">
                             <el-form-item :label="$t('common.firstName')" prop="firstName">
@@ -192,6 +198,12 @@ interface ProfileFormData {
     professionalNumber: string;
 }
 
+interface MemberType {
+    memberTypeId: string;
+    labelZh: string;
+    labelEn: string;
+}
+
 const { t, setLocale, locale } = useI18n();
 const router = useRouter();
 const localePath = useLocalePath();
@@ -200,6 +212,7 @@ const titles = ['Mr.', 'Ms.', 'Mrs.', 'Dr.', 'Prof.'];
 const countries = countriesJson;
 
 const memberInfo = reactive<Record<string, any>>({});
+const memberTypeList = ref<MemberType[]>([]);
 const profileFormRef = ref<FormInstance>();
 const isLoading = ref(true);
 const isSaving = ref(false);
@@ -278,6 +291,12 @@ const fillForm = (data: Record<string, any>) => {
 
     initialSnapshot.value = JSON.stringify({ ...formData });
 };
+
+const memberTypeLabel = computed(() => {
+    const memberType = memberTypeList.value.find((item) => item.memberTypeId === memberInfo.memberTypeId);
+    if (!memberType) return '--';
+    return locale.value === 'zh-TW' ? memberType.labelZh : memberType.labelEn;
+});
 
 const statusText = computed(() => {
     const statusMap = locale.value === 'zh-TW'
@@ -364,6 +383,11 @@ const getMemberInfo = async () => {
     Object.assign(memberInfo, res.data);
     fillForm(res.data);
     isLoading.value = false;
+};
+
+const getMemberTypeList = async () => {
+    const res: any = await CSRrequest.get('/member-type/frontend');
+    if (res.code === 200) memberTypeList.value = res.data;
 };
 
 const resetForm = () => {
@@ -457,6 +481,7 @@ watch(() => formData.country, (value) => {
 
 onMounted(() => {
     getMemberInfo();
+    getMemberTypeList();
 });
 </script>
 
