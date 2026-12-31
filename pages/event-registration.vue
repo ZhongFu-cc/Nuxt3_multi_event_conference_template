@@ -113,6 +113,8 @@ interface EventItem {
     isFull: number,
     isOverdue: number,
     isAvailable: number,
+    // 與此活動互斥 (只能擇一) 的活動
+    exclusiveEventIds: string[],
 }
 
 const isLoading = ref(true)
@@ -171,14 +173,26 @@ const eventTree = computed(() => {
 
 /**-------------------------------活動狀態----------------------------- */
 
-type StatusType = 'registered' | 'available' | 'full' | 'notOpen' | 'outOfPeriod'
+type StatusType = 'registered' | 'available' | 'exclusive' | 'full' | 'notOpen' | 'outOfPeriod'
+
+// 找出造成此活動不可選的互斥活動 (已勾選或已報名)
+const findConflict = (event: EventItem) => {
+    const conflictId = (event.exclusiveEventIds ?? []).find(id =>
+        selectedIds.value.includes(id) || id in registeredMap.value)
+    return conflictId ? events.value.find(e => e.eventId === conflictId) : undefined
+}
 
 const getStatus = (event: EventItem): { type: StatusType, label: string } => {
     if (event.eventId in registeredMap.value) {
         const payLabel = registeredMap.value[event.eventId] ? t('common.paid') : t('common.notPaid')
         return { type: 'registered', label: `${t('common.registered')}・${payLabel}` }
     }
-    if (Number(event.isAvailable) === 1) return { type: 'available', label: t('common.eventAvailable') }
+    if (Number(event.isAvailable) === 1) {
+        const conflict = findConflict(event)
+        return conflict
+            ? { type: 'exclusive', label: t('common.eventExclusive', { title: conflict.title }) }
+            : { type: 'available', label: t('common.eventAvailable') }
+    }
     if (Number(event.isActive) === 0) return { type: 'notOpen', label: t('common.eventNotOpen') }
     if (Number(event.isFull) === 1) return { type: 'full', label: t('common.eventFull') }
     return { type: 'outOfPeriod', label: t('common.eventOutOfPeriod') }
@@ -531,6 +545,14 @@ $muted-color: #8a9496;
         .tag-registered {
             background-color: #e8eef7;
             color: #243f67;
+        }
+
+        .tag-exclusive {
+            background-color: #fdf3e1;
+            color: #8a5a12;
+            // 內含活動名稱, 過長時換行
+            white-space: normal;
+            overflow-wrap: anywhere;
         }
 
         .tag-full,

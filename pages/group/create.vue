@@ -19,7 +19,8 @@
                         <label class="field-label">{{ t('group.create.selectEvent') }}</label>
                         <el-select v-model="eventId" class="event-select" :placeholder="t('group.create.selectEvent')"
                             @change="loadRules">
-                            <el-option v-for="e in events" :key="e.eventId" :label="e.title" :value="e.eventId" />
+                            <el-option v-for="e in events" :key="e.eventId" :label="optionLabel(e)" :value="e.eventId"
+                                :disabled="!!findConflict(e)" />
                         </el-select>
 
                         <template v-if="selectedEvent">
@@ -120,6 +121,8 @@ interface EventItem {
     eventId: string,
     title: string,
     registrationCloseAt: string,
+    // 與此活動互斥 (只能擇一) 的活動
+    exclusiveEventIds: string[],
 }
 
 const isLoading = ref(true)
@@ -129,6 +132,8 @@ const confirmVisible = ref(false)
 const step = ref(0)
 
 const events = ref<EventItem[]>([])
+// 已報名的活動
+const registeredIds = ref<string[]>([])
 const eventId = ref('')
 const rules = ref<GroupDiscountRule[]>([])
 const created = ref<RegistrationGroup | null>(null)
@@ -136,6 +141,17 @@ const created = ref<RegistrationGroup | null>(null)
 const selectedEvent = computed(() => events.value.find(e => e.eventId === eventId.value))
 // 沒有團體優惠規則的活動不能開團
 const canCreate = computed(() => !!selectedEvent.value && !isRulesLoading.value && rules.value.length > 0)
+
+// 找出已報名、且與此活動互斥的活動
+const findConflict = (event: EventItem) => {
+    const conflictId = (event.exclusiveEventIds ?? []).find(id => registeredIds.value.includes(id))
+    return conflictId ? events.value.find(e => e.eventId === conflictId) : undefined
+}
+
+const optionLabel = (event: EventItem) => {
+    const conflict = findConflict(event)
+    return conflict ? `${event.title} (${t('common.eventExclusive', { title: conflict.title })})` : event.title
+}
 
 const loadRules = async () => {
     rules.value = []
@@ -157,19 +173,25 @@ const submit = async () => {
 
 onMounted(async () => {
     try {
-        const res: any = await CSRrequest.get('/event/available')
+        const [res, memberRes]: any[] = await Promise.all([
+            CSRrequest.get('/event/available'),
+            // 會員資料只用來反灰互斥活動, 載入失敗不影響開團, 後端仍會檢查
+            CSRrequest.get('/member/owner').catch(() => null),
+        ])
+        registeredIds.value = (memberRes?.data?.eventStatusList ?? []).map((status: any) => String(status.eventId))
         events.value = res.code === 200 ? res.data : []
     } catch {
         events.value = []
     }
     isLoading.value = false
 
-    // 由活動頁帶入 eventId 時預選
+    // 由活動頁帶入 eventId 時預選; 與已報名活動互斥的不預選
+    const selectable = events.value.filter(e => !findConflict(e))
     const queryId = String(route.query.eventId ?? '')
-    if (queryId && events.value.some(e => e.eventId === queryId)) {
+    if (queryId && selectable.some(e => e.eventId === queryId)) {
         eventId.value = queryId
-    } else if (events.value.length === 1) {
-        eventId.value = events.value[0].eventId
+    } else if (events.value.length === 1 && selectable.length === 1) {
+        eventId.value = selectable[0].eventId
     }
     await loadRules()
 })

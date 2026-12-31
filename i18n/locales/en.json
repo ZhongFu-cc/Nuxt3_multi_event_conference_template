@@ -334,6 +334,7 @@
     "eventNotOpen": "Not Open",
     "eventOutOfPeriod": "Registration Closed",
     "eventAvailable": "Open",
+    "eventExclusive": "Conflicts with \"{title}\"",
     "unlimited": "Unlimited",
     "eventCapacity": "Capacity",
     "eventTime": "Time",

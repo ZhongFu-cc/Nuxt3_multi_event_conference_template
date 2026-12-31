@@ -304,6 +304,7 @@
     "eventNotOpen": "未開放",
     "eventOutOfPeriod": "非報名期間",
     "eventAvailable": "可報名",
+    "eventExclusive": "與「{title}」擇一",
     "unlimited": "不限",
     "eventCapacity": "名額",
     "eventTime": "活動時間",
